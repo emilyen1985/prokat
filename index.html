@@ -379,12 +379,13 @@ function reminderText(r){
   const c=getCl(r.client_id)||{},e=getEq(r.equipment_id)||{};
   const parts=String(c.full_name||"").trim().split(/\s+/);
   const nm=parts.length>=2?parts[1]:(parts[0]||"");
-  const eqn=e.name||"оборудование",debt=debtOf(r),b=reminderBucket(r);
+  const eqn=e.name||"оборудование",debt=debtOf(r);
+  const diff=Math.round((parseLocalDay(r.plan_return_date)-parseLocalDay(iso(today)))/DAY);
   let body;
-  if(b==="overdue"){const n=daysBetween(r.plan_return_date,iso(today));body=`аренда «${eqn}» просрочена на ${n} ${_plur(n,"день","дня","дней")} (срок возврата был ${fmtDateHuman(r.plan_return_date)}). Просьба вернуть как можно скорее.`+(debt>0?` К оплате на сегодня: ${rub(debt)}.`:"");}
-  else if(b==="today"){body=`сегодня последний день аренды «${eqn}» — просьба вернуть или продлить до конца дня.`+(debt>0?` К оплате: ${rub(debt)}.`:"");}
-  else if(b==="tomorrow"){body=`напоминаем: аренда «${eqn}» заканчивается завтра, ${fmtDateHuman(r.plan_return_date)}. Просьба вернуть или продлить.`+(debt>0?` К оплате ориентировочно: ${rub(debt)}.`:"");}
-  else{body=`напоминаем: аренда «${eqn}» заканчивается через 2 дня, ${fmtDateHuman(r.plan_return_date)}. Если планируете продлить — сообщите заранее.`+(debt>0?` К оплате ориентировочно: ${rub(debt)}.`:"");}
+  if(diff<0){const n=-diff;body=`аренда «${eqn}» просрочена на ${n} ${_plur(n,"день","дня","дней")} (срок возврата был ${fmtDateHuman(r.plan_return_date)}). Просьба вернуть как можно скорее.`+(debt>0?` К оплате на сегодня: ${rub(debt)}.`:"");}
+  else if(diff===0){body=`сегодня последний день аренды «${eqn}» — просьба вернуть или продлить до конца дня.`+(debt>0?` К оплате: ${rub(debt)}.`:"");}
+  else if(diff===1){body=`напоминаем: аренда «${eqn}» заканчивается завтра, ${fmtDateHuman(r.plan_return_date)}. Просьба вернуть или продлить.`+(debt>0?` К оплате ориентировочно: ${rub(debt)}.`:"");}
+  else{body=`напоминаем: аренда «${eqn}» заканчивается через ${diff} ${_plur(diff,"день","дня","дней")}, ${fmtDateHuman(r.plan_return_date)}. Если планируете продлить — сообщите заранее.`+(debt>0?` К оплате ориентировочно: ${rub(debt)}.`:"");}
   const hi=nm?`Здравствуйте, ${nm}! `:"Здравствуйте! ";
   const sign=reminderSign();
   return hi+_cap(body)+(sign?`\n\n${sign}`:"");
@@ -554,14 +555,11 @@ function copyStr(s){const done=()=>notify("Скопировано — встав
 function fbCopy(s){const t=document.createElement("textarea");t.value=s;t.style.position="fixed";t.style.opacity="0";document.body.appendChild(t);t.focus();t.select();try{document.execCommand("copy");notify("Скопировано — вставь клиенту");}catch(e){notify("Не удалось скопировать",true);}t.remove();}
 function mClientReminder(id){
   const r=state.rentals.find(x=>x.id===id);if(!r)return;
-  const e=getEq(r.equipment_id),c=getCl(r.client_id);
-  const when=fmtDT(rPlanEnd(r));
-  const parts=(c&&c.full_name&&c.full_name!=="Без имени")?c.full_name.split(/\s+/):[];
-  const name=parts[1]?", "+parts[1]:"";
-  const txt=`Здравствуйте${name}! Напоминаю: аренда «${e?e.name:"приставки"}» заканчивается ${when}. Если хотите продлить — напишите, продлю. Если нет — верните, пожалуйста, в комплекте и в срок. Спасибо!`;
+  const c=getCl(r.client_id);
+  const txt=reminderText(r);
   openM(`<h3>Напоминание клиенту</h3>
-    <div class="note plain">${c?esc(c.full_name):'—'}${c&&c.phone?' · '+esc(c.phone):''}</div>
-    <textarea id="rem-text" readonly style="width:100%;height:120px;padding:10px;border:1px solid var(--line);border-radius:10px;background:#FBFBFC;font-family:inherit;font-size:14px;margin:8px 0 10px">${esc(txt)}</textarea>
+    <div class="note plain">${c?esc(c.full_name):'—'}${c&&c.phone?' · '+esc(c.phone):''}<br>Текст сам подстроен под сегодня — отправишь позже, зайди ещё раз, формулировка обновится.</div>
+    <textarea id="rem-text" readonly style="width:100%;height:130px;padding:10px;border:1px solid var(--line);border-radius:10px;background:#FBFBFC;font-family:inherit;font-size:14px;margin:8px 0 10px">${esc(txt)}</textarea>
     <div class="macts"><button class="btn ghost" data-close>Закрыть</button><button class="btn amber" id="rem-copy">📋 Копировать</button></div>`);
   const cp=el("rem-copy");if(cp)cp.addEventListener("click",()=>copyStr(txt));
 }
