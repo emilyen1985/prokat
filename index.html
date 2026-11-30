@@ -221,6 +221,8 @@ function notify(msg,isErr){const t=el("toast");t.textContent=msg;t.className=(is
 let state={equipment:[],clients:[],rentals:[],expenses:[],photos:[],lost:[],service:[]};
 const getEq=id=>state.equipment.find(x=>x.id===id);
 const getCl=id=>state.clients.find(x=>x.id===id);
+const phoneKey=s=>{const d=String(s||"").replace(/\D/g,"");return d.length>=10?d.slice(-10):d;};
+const findClientByPhone=(phone,exceptId)=>{const k=phoneKey(phone);if(k.length<10)return null;return state.clients.find(c=>c.id!==exceptId&&phoneKey(c.phone)===k)||null;};
 
 async function loadAll(_retry){
   const [e,c,r,xp,ph,ls,sv]=await Promise.all([
@@ -440,7 +442,7 @@ function vDash(){
   const rows=att.map(r=>{const e=getEq(r.equipment_id),c=getCl(r.client_id),over=isOverdue(r);
     return `<div class="row"><div class="main"><div class="t">${e?esc(e.name):'—'}${r.contract_number?` <span style="color:var(--faint);font-weight:400">№${r.contract_number}</span>`:''}</div><div class="s">${c?esc(c.full_name):'—'} · ${fmtDT(rStart(r))}→${fmtDT(rPlanEnd(r))}${over?' · просрочка':''} · долг ${rub(debtOf(r))}</div></div>
       <div class="r">${pill(over?"overdue":"rented")}</div>
-      <div class="acts"><button class="btn ghost sm" data-doc="${r.id}">Договор</button><button class="btn sm" data-return="${r.id}">Вернуть</button><button class="btn ghost sm" data-extend="${r.id}">Продлить</button><button class="btn ghost sm" data-photos="${r.id}">📷${photosOf(r.id).length||''}</button></div></div>`;}).join("")
+      <div class="acts"><button class="btn ghost sm" data-doc="${r.id}">Договор</button><button class="btn sm" data-return="${r.id}">Вернуть</button><button class="btn ghost sm" data-extend="${r.id}">Продлить</button><button class="btn ghost sm" data-remindcl="${r.id}">✉ Клиенту</button><button class="btn ghost sm" data-photos="${r.id}">📷${photosOf(r.id).length||''}</button></div></div>`;}).join("")
     ||`<div class="empty">Сейчас ничего не в аренде.</div>`;
   const m=periodMetrics(),dUp=m.delta>=0;
   const deltaTxt=`<span style="color:${dUp?'var(--green)':'var(--red)'};font-weight:600">${dUp?'▲':'▼'} ${Math.abs(m.delta)}%</span> <span style="color:var(--muted)">к прошл.</span>`;
@@ -476,7 +478,7 @@ function vRent(){
     let right,acts,dates;
     if(r.status==="active"){
       right=`${pill(over?"overdue":"rented")}<div class="s num" style="margin-top:4px">начислено ${rub(accrued(r))} · долг ${rub(debtOf(r))}</div>`;
-      acts=`<div class="acts"><button class="btn ghost sm" data-doc="${r.id}">Договор</button><button class="btn sm" data-return="${r.id}">Вернуть</button><button class="btn ghost sm" data-extend="${r.id}">Продлить</button><button class="btn ghost sm" data-photos="${r.id}">📷${photosOf(r.id).length||''}</button></div>`;
+      acts=`<div class="acts"><button class="btn ghost sm" data-doc="${r.id}">Договор</button><button class="btn sm" data-return="${r.id}">Вернуть</button><button class="btn ghost sm" data-extend="${r.id}">Продлить</button><button class="btn ghost sm" data-remindcl="${r.id}">✉ Клиенту</button><button class="btn ghost sm" data-photos="${r.id}">📷${photosOf(r.id).length||''}</button></div>`;
       dates=`${fmtDT(rStart(r))}→${fmtDT(rPlanEnd(r))}`;
     }else if(r.status==="booked"){
       const price=r.total_price!=null?r.total_price:priceDays(rFirst(r),rNext(r),plannedDays(r));
@@ -549,6 +551,19 @@ let fdY=0,fdM=0,fdSel=null;
 function copyStr(s){const done=()=>notify("Скопировано — вставь клиенту");
   if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(s).then(done,()=>fbCopy(s));}else fbCopy(s);}
 function fbCopy(s){const t=document.createElement("textarea");t.value=s;t.style.position="fixed";t.style.opacity="0";document.body.appendChild(t);t.focus();t.select();try{document.execCommand("copy");notify("Скопировано — вставь клиенту");}catch(e){notify("Не удалось скопировать",true);}t.remove();}
+function mClientReminder(id){
+  const r=state.rentals.find(x=>x.id===id);if(!r)return;
+  const e=getEq(r.equipment_id),c=getCl(r.client_id);
+  const when=fmtDT(rPlanEnd(r));
+  const parts=(c&&c.full_name&&c.full_name!=="Без имени")?c.full_name.split(/\s+/):[];
+  const name=parts[1]?", "+parts[1]:"";
+  const txt=`Здравствуйте${name}! Напоминаю: аренда «${e?e.name:"приставки"}» заканчивается ${when}. Если хотите продлить — напишите, продлю. Если нет — верните, пожалуйста, в комплекте и в срок. Спасибо!`;
+  openM(`<h3>Напоминание клиенту</h3>
+    <div class="note plain">${c?esc(c.full_name):'—'}${c&&c.phone?' · '+esc(c.phone):''}</div>
+    <textarea id="rem-text" readonly style="width:100%;height:120px;padding:10px;border:1px solid var(--line);border-radius:10px;background:#FBFBFC;font-family:inherit;font-size:14px;margin:8px 0 10px">${esc(txt)}</textarea>
+    <div class="macts"><button class="btn ghost" data-close>Закрыть</button><button class="btn amber" id="rem-copy">📋 Копировать</button></div>`);
+  const cp=el("rem-copy");if(cp)cp.addEventListener("click",()=>copyStr(txt));
+}
 function mFreeDates(){
   fdY=calY;fdM=calM;
   const units=state.equipment.filter(e=>e.status!=="retired"&&e.status!=="repair");
@@ -895,7 +910,7 @@ function eqBusyInWindow(eqId,s,e,exceptId){
   return state.rentals.some(r=>r.equipment_id===eqId&&r.id!==exceptId&&(r.status==="booked"||r.status==="active")&&rStart(r)<e&&rPlanEnd(r)>s);
 }
 const overlapErr=e=>e&&(e.code==="23P01"||/overlap|exclusion|no_overlap|conflicting key/i.test(e.message||""));
-function mNew(presetEq){
+function mNew(presetEq,preClient){
   const baseEq=state.equipment.filter(e=>e.status!=="retired"&&e.status!=="repair");
   if(!baseEq.length){openM(`<h3>Новый прокат</h3><div class="empty">Нет доступного оборудования.</div><div class="macts"><button class="btn ghost" data-close>Закрыть</button></div>`);return;}
   const start0=roundNow(),plan0=new Date(start0.getTime()+DAY);
@@ -906,7 +921,7 @@ function mNew(presetEq){
   };
   openM(`<h3>Новый прокат / бронь</h3>
     <div class="fld"><label>Оборудование</label><select id="f-eq">${eqOptions(start0,plan0)}</select></div>
-    <div class="fld"><label>Клиент</label><select id="f-cl">${state.clients.map(c=>`<option value="${c.id}">${esc(c.full_name)} · ${esc(c.phone||'')}</option>`).join("")}<option value="new">+ новый клиент…</option></select></div>
+    <div class="fld"><label>Клиент</label><select id="f-cl">${state.clients.map(c=>`<option value="${c.id}"${preClient===c.id?' selected':''}>${esc(c.full_name)} · ${esc(c.phone||'')}</option>`).join("")}<option value="new"${preClient?'':''}>+ новый клиент…</option></select></div>
     <div id="cl-warn"></div>
     <div id="newcl"></div>
     <div class="two"><div class="fld"><label>Выдача (дата и время)</label><input type="datetime-local" id="f-start" value="${toLocalInput(start0)}"></div><div class="fld"><label>Вернуть до (дата и время)</label><input type="datetime-local" id="f-plan" value="${toLocalInput(plan0)}"></div></div>
@@ -958,8 +973,11 @@ function mNew(presetEq){
   const cs=el("f-cl");
   const upd=()=>{el("cl-warn").innerHTML=clWarnHTML(cs.value);
     el("newcl").innerHTML=cs.value==="new"
-      ?`<div class="two"><div class="fld"><label>Имя клиента</label><input id="nc-name" placeholder="ФИО"></div><div class="fld"><label>Телефон</label><input id="nc-phone" data-phone="1" inputmode="tel" placeholder="+7 (___) ___-__-__"></div></div><div class="note plain">Паспортные данные для договора внесёшь во вкладке «Клиенты».</div>`:"";};
+      ?`<div class="two"><div class="fld"><label>Имя клиента</label><input id="nc-name" placeholder="ФИО"></div><div class="fld"><label>Телефон</label><input id="nc-phone" data-phone="1" inputmode="tel" placeholder="+7 (___) ___-__-__"></div></div><div id="nc-dup"></div><div class="note plain">Паспортные данные для договора внесёшь во вкладке «Клиенты».</div>`:"";
+    const np=el("nc-phone");if(np)np.addEventListener("input",()=>{const m=findClientByPhone(np.value,null),box=el("nc-dup");if(!box)return;
+      box.innerHTML=m?`<div class="note" style="margin:0 0 10px">⚠ Этот номер уже у <b>${esc(m.full_name)}</b> — он уже в базе. <button type="button" class="btn ghost sm" data-usecl="${m.id}" style="margin-left:6px">Выбрать его</button></div>`:"";});};
   cs.addEventListener("change",upd);upd();
+  el("newcl").addEventListener("click",ev=>{const b=ev.target.closest("[data-usecl]");if(!b)return;cs.value=b.dataset.usecl;upd();});
   el("f-dep").value=(seq.selectedOptions[0]||{dataset:{}}).dataset.dep||0;recalc();
 }
 async function saveNew(btn){
@@ -1230,6 +1248,7 @@ function clFields(c){return `
     <label class="btn ghost" style="display:block;text-align:center;margin-bottom:12px">📷 Заполнить с фото паспорта<input type="file" accept="image/*" capture="environment" data-ocrinput="1" style="display:none"></label>
     <div class="fld"><label>ФИО полностью</label><input id="c-name" value="${esc(c.full_name||'')}" placeholder="Фамилия Имя Отчество"></div>
     <div class="two"><div class="fld"><label>Телефон</label><input id="c-phone" data-phone="1" inputmode="tel" value="${esc(c.phone||'')}" placeholder="+7 (___) ___-__-__"></div><div class="fld"><label>Дата рождения</label><input type="date" id="c-bdate" value="${esc(c.birth_date||'')}"></div></div>
+    <div id="c-dup"></div>
     <div class="fld"><label>Откуда клиент</label><select id="c-source">${["","Авито","ВК","Юла","Сарафан","Повторный","Другое"].map(o=>`<option value="${o}"${(c.source||"")===o?" selected":""}>${o||"— не указан —"}</option>`).join("")}</select></div>
     <div class="two"><div class="fld"><label>Паспорт: серия</label><input id="c-pser" value="${esc(c.passport_series||'')}" placeholder="1234" inputmode="numeric"></div><div class="fld"><label>номер</label><input id="c-pnum" value="${esc(c.passport_number||'')}" placeholder="567890" inputmode="numeric"></div></div>
     <div class="two"><div class="fld"><label>Код подразделения</label><input id="c-pcode" value="${esc(c.passport_code||'')}" placeholder="123-456"></div><div class="fld"><label>Дата выдачи</label><input type="date" id="c-pissue" value="${esc(c.passport_issue_date||'')}"></div></div>
@@ -1241,12 +1260,21 @@ function clFields(c){return `
 function clPayload(){return {full_name:capName(val("c-name"))||orNull(val("c-phone"))||"Без имени",phone:orNull(val("c-phone")),birth_date:orNull(val("c-bdate")),
   passport_series:orNull(val("c-pser")),passport_number:orNull(val("c-pnum")),passport_code:orNull(val("c-pcode")),
   passport_issued_by:orNull(val("c-pwho")),passport_issue_date:orNull(val("c-pissue")),address:orNull(val("c-addr")),source:orNull(val("c-source")),note:orNull(el("c-note")?el("c-note").value:"")};}
+function dupWatch(exceptId){
+  const inp=el("c-phone"),box=el("c-dup");if(!inp||!box)return;
+  const check=()=>{const m=findClientByPhone(inp.value,exceptId);
+    box.innerHTML=m?`<div class="note" style="margin-bottom:10px">⚠ Этот номер уже у клиента <b>${esc(m.full_name)}</b>. Возможно, дубль. <button class="btn ghost sm" data-opencl="${m.id}" style="margin-left:6px">Открыть его карточку</button></div>`:"";};
+  inp.addEventListener("input",check);check();
+}
 function mAddCl(){
   openM(`<h3>Новый клиент</h3>${clFields({})}
     <div class="note plain">Эти поля попадут в договор. Позже подключим автозаполнение с фото паспорта.</div>
     <div class="macts"><button class="btn ghost" data-close>Отмена</button><button class="btn amber" data-savecl>Добавить</button></div>`);
+  dupWatch(null);
 }
 async function saveCl(btn){
+  const dup=findClientByPhone(val("c-phone"),null);
+  if(dup&&!confirm(`Номер уже у клиента «${dup.full_name}». Всё равно создать новую карточку?`))return;
   btn.disabled=true;
   try{const {error}=await sb.from("clients").insert([clPayload()]);if(error)throw error;closeM();await loadAll();render();notify("Клиент добавлен");}
   catch(e){notify("Не сохранилось: "+e.message,true);btn.disabled=false;}
@@ -1258,6 +1286,7 @@ function mEditCl(id){
     <div class="s" style="color:var(--muted)">Аренд: ${s.total} · закрыто: ${s.done} · вовремя: ${s.onTime} · просрочек: ${s.late} · удержаний: ${s.damage}</div>
     <div class="s" style="color:var(--muted)">Принёс денег: ${rub(s.revenue)}${s.debt?` · текущий долг: ${rub(s.debt)}`:''}</div></div>`;
   openM(`<h3>Клиент</h3>${stats}
+    <button class="btn amber" data-newrent="${id}" style="width:100%;margin-bottom:8px">🎮 Новый прокат этому клиенту</button>
     <button class="btn ghost" data-chatins="${id}" style="width:100%;margin-bottom:12px">📝 Разобрать переписку с клиентом</button>
     ${clFields(c)}
     <label class="chk"><input type="checkbox" id="c-bl" ${c.blacklisted?'checked':''}> В чёрный список (блокировать выдачу)</label>
@@ -1265,6 +1294,7 @@ function mEditCl(id){
     <div class="macts"><button class="btn ghost" data-close>Отмена</button><button class="btn amber" data-savecledit="${id}">Сохранить</button></div>
     <div class="mdiv"></div>
     <div class="macts"><button class="btn danger" data-delcl="${id}">Удалить клиента</button></div>`);
+  dupWatch(id);
 }
 async function saveClEdit(id,btn){
   btn.disabled=true;
@@ -1315,7 +1345,7 @@ async function saveInsights(id){
 
 /* ==== события ==== */
 document.addEventListener("click",e=>{
-  const b=e.target.closest("[data-tab],[data-new],[data-return],[data-doc],[data-docmode],[data-delr],[data-hist],[data-period],[data-addeq],[data-editeq],[data-saveeqedit],[data-retireeq],[data-deleq],[data-blank],[data-addcl],[data-editcl],[data-savecledit],[data-delcl],[data-addexp],[data-editexp],[data-saveexp],[data-saveexpedit],[data-delexp],[data-photos],[data-delphoto],[data-backup],[data-savenew],[data-savereturn],[data-saveeq],[data-savecl],[data-extend],[data-saveext],[data-extquick],[data-editno],[data-saveno],[data-fixdone],[data-savefix],[data-reopen],[data-service],[data-saveservice],[data-delservice],[data-rentmode],[data-activate],[data-calnav],[data-calday],[data-caleqpick],[data-freedates],[data-chatins],[data-runins],[data-saveins],[data-addlost],[data-savelost],[data-editlost],[data-dellost],[data-logbusy],[data-remind-copy],[data-remind-sign],[data-close]");
+  const b=e.target.closest("[data-tab],[data-new],[data-return],[data-doc],[data-docmode],[data-delr],[data-hist],[data-period],[data-addeq],[data-editeq],[data-saveeqedit],[data-retireeq],[data-deleq],[data-blank],[data-addcl],[data-editcl],[data-savecledit],[data-delcl],[data-addexp],[data-editexp],[data-saveexp],[data-saveexpedit],[data-delexp],[data-photos],[data-delphoto],[data-backup],[data-savenew],[data-savereturn],[data-saveeq],[data-savecl],[data-extend],[data-saveext],[data-extquick],[data-editno],[data-saveno],[data-fixdone],[data-savefix],[data-reopen],[data-service],[data-saveservice],[data-delservice],[data-remindcl],[data-newrent],[data-opencl],[data-rentmode],[data-activate],[data-calnav],[data-calday],[data-caleqpick],[data-freedates],[data-chatins],[data-runins],[data-saveins],[data-addlost],[data-savelost],[data-editlost],[data-dellost],[data-logbusy],[data-remind-copy],[data-remind-sign],[data-close]");
   if(!b)return;const D=b.dataset;
   if(D.tab){tab=D.tab;if(tab!=="rent")histMode=false;render();}
   else if(D.new!=null)mNew();
@@ -1372,6 +1402,9 @@ document.addEventListener("click",e=>{
   else if(D.service)mService(D.service==="1"?null:D.service);
   else if(D.saveservice)saveService(b);
   else if(D.delservice)delService(D.delservice,b);
+  else if(D.remindcl)mClientReminder(D.remindcl);
+  else if(D.newrent)mNew(null,D.newrent);
+  else if(D.opencl)mEditCl(D.opencl);
   else if(D.remindCopy)remindCopy(D.remindCopy);
   else if(D.remindSign)remindEditSign();
   else if(D.close!=null)closeM();
