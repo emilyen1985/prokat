@@ -913,11 +913,12 @@ function mNew(presetEq){
     <div style="margin:2px 0 10px"><div class="s" style="margin-bottom:5px;color:var(--muted)">Срок (возврат посчитается сам):</div><div id="f-presets" style="display:flex;gap:6px;flex-wrap:wrap">${[1,2,3,4,5,6,7].map(n=>`<button type="button" class="btn ghost sm fdur" data-dur="${n}">${n} сут</button>`).join("")}</div></div>
     <div class="note plain" id="f-calc" style="margin-bottom:12px"></div>
     <div class="two"><div class="fld"><label>Сумма аренды, ₽</label><input type="number" id="f-total" value=""></div><div class="fld"><label>Залог, ₽</label><input type="number" id="f-dep" value=""></div></div>
-    <div class="fld"><label>Предоплата, ₽</label><input type="number" id="f-pre" value="0"></div>
+    <div class="fld"><label>Предоплата, ₽ <span style="color:var(--faint);font-weight:400">(= сумме, клиент платит вперёд)</span></label><input type="number" id="f-pre" value=""></div>
     <div class="fld"><label>№ договора (вписывается вручную)</label><input type="number" id="f-no" value="" placeholder="например 4"></div>
     <div id="f-extra"></div>
     <div class="macts"><button class="btn ghost" data-close>Отмена</button><button class="btn amber" data-savenew>Оформить</button></div>`);
   const seq=el("f-eq");
+  const syncPre=()=>{const p=el("f-pre");if(p&&p.dataset.auto!=="0")p.value=el("f-total").value;};
   const recalc=()=>{
     const o=seq.selectedOptions[0];if(!o)return;
     const first=N(o.dataset.first),next=N(o.dataset.next);
@@ -931,6 +932,7 @@ function mNew(presetEq){
     box.className="note plain";
     box.innerHTML=`<b>${n} ${_plur(n,'сутки','суток','суток')}</b> (24 ч) · ${rub(first)}${n>1?` + ${n-1}×${rub(next)}`:''} = <b>${rub(total)}</b><br>Будет создано как: <b>${booked?'БРОНЬ на будущее':'ВЫДАЧА сейчас'}</b>`;
     if(el("f-total").value===""||el("f-total").dataset.auto!=="0")el("f-total").value=total;
+    syncPre();
   };
   const refreshEqOptions=()=>{
     const sdt=val("f-start"),pdt=val("f-plan");
@@ -951,7 +953,8 @@ function mNew(presetEq){
   el("f-start").addEventListener("input",()=>{setPlanFromStart();hiPresets();refreshEqOptions();});
   el("f-plan").addEventListener("input",()=>{const sdt=val("f-start"),pdt=val("f-plan");if(sdt&&pdt){const d=Math.round((new Date(pdt)-new Date(sdt))/DAY);if(d>=1)durDays=d;}hiPresets();refreshEqOptions();});
   hiPresets();
-  el("f-total").addEventListener("input",()=>{el("f-total").dataset.auto="0";});
+  el("f-total").addEventListener("input",()=>{el("f-total").dataset.auto="0";syncPre();});
+  el("f-pre").addEventListener("input",()=>{el("f-pre").dataset.auto="0";});
   const cs=el("f-cl");
   const upd=()=>{el("cl-warn").innerHTML=clWarnHTML(cs.value);
     el("newcl").innerHTML=cs.value==="new"
