@@ -374,7 +374,7 @@ const reminderSign=()=>localStorage.getItem("prokat_sign")||"";
 function remindEditSign(){const cur=reminderSign();const v=prompt("Подпись в конце сообщения (напр.: Прокат инструмента, Казань, +7 900 000-00-00). Пусто — убрать подпись.",cur);if(v!==null){localStorage.setItem("prokat_sign",v.trim());render();notify("Подпись сохранена");}}
 async function copyText(t){try{if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(t);}else throw 0;}catch(_){const ta=document.createElement("textarea");ta.value=t;ta.style.position="fixed";ta.style.opacity="0";document.body.appendChild(ta);ta.focus();ta.select();try{document.execCommand("copy");}catch(e){}document.body.removeChild(ta);}notify("Текст скопирован — вставь в Max/мессенджер");}
 function remindCopy(id){const r=state.rentals.find(x=>x.id===id);if(r)copyText(reminderText(r));}
-function reminderBucket(r){if(r.status!=="active")return null;const due=parseLocalDay(r.plan_return_date);if(due<today)return "overdue";if(iso(due)===iso(today))return "today";if(iso(due)===iso(d(1)))return "tomorrow";return null;}
+function reminderBucket(r){if(r.status!=="active")return null;const due=parseLocalDay(r.plan_return_date);if(due<today)return "overdue";if(iso(due)===iso(today))return "today";if(iso(due)===iso(d(1)))return "tomorrow";if(iso(due)===iso(d(2)))return "soon";return null;}
 function reminderText(r){
   const c=getCl(r.client_id)||{},e=getEq(r.equipment_id)||{};
   const parts=String(c.full_name||"").trim().split(/\s+/);
@@ -383,17 +383,18 @@ function reminderText(r){
   let body;
   if(b==="overdue"){const n=daysBetween(r.plan_return_date,iso(today));body=`аренда «${eqn}» просрочена на ${n} ${_plur(n,"день","дня","дней")} (срок возврата был ${fmtDateHuman(r.plan_return_date)}). Просьба вернуть как можно скорее.`+(debt>0?` К оплате на сегодня: ${rub(debt)}.`:"");}
   else if(b==="today"){body=`сегодня последний день аренды «${eqn}» — просьба вернуть или продлить до конца дня.`+(debt>0?` К оплате: ${rub(debt)}.`:"");}
-  else{body=`напоминаем: аренда «${eqn}» заканчивается завтра, ${fmtDateHuman(r.plan_return_date)}. Просьба вернуть или продлить.`+(debt>0?` К оплате ориентировочно: ${rub(debt)}.`:"");}
+  else if(b==="tomorrow"){body=`напоминаем: аренда «${eqn}» заканчивается завтра, ${fmtDateHuman(r.plan_return_date)}. Просьба вернуть или продлить.`+(debt>0?` К оплате ориентировочно: ${rub(debt)}.`:"");}
+  else{body=`напоминаем: аренда «${eqn}» заканчивается через 2 дня, ${fmtDateHuman(r.plan_return_date)}. Если планируете продлить — сообщите заранее.`+(debt>0?` К оплате ориентировочно: ${rub(debt)}.`:"");}
   const hi=nm?`Здравствуйте, ${nm}! `:"Здравствуйте! ";
   const sign=reminderSign();
   return hi+_cap(body)+(sign?`\n\n${sign}`:"");
 }
 function remindersSection(){
   const items=state.rentals.filter(r=>reminderBucket(r)).map(r=>({r,b:reminderBucket(r)}));
-  const ord={overdue:0,today:1,tomorrow:2};
+  const ord={overdue:0,today:1,tomorrow:2,soon:3};
   items.sort((a,b)=>ord[a.b]-ord[b.b]||new Date(a.r.plan_return_date)-new Date(b.r.plan_return_date));
-  const label={overdue:r=>"просрочка "+daysBetween(r.plan_return_date,iso(today))+" дн",today:()=>"сегодня возврат",tomorrow:()=>"завтра возврат"};
-  const cls={overdue:"p-over",today:"p-warn",tomorrow:"p-rent"};
+  const label={overdue:r=>"просрочка "+daysBetween(r.plan_return_date,iso(today))+" дн",today:()=>"сегодня возврат",tomorrow:()=>"завтра возврат",soon:()=>"возврат через 2 дня"};
+  const cls={overdue:"p-over",today:"p-warn",tomorrow:"p-rent",soon:"p-free"};
   const rows=items.map(({r,b})=>{
     const c=getCl(r.client_id)||{},e=getEq(r.equipment_id)||{};
     const tel=telDigits(c.phone),has=!!tel,debt=debtOf(r);
