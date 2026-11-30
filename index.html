@@ -648,7 +648,7 @@ function vEq(){
     const kit=kitText(e);
     const svNow=serviceOnDay(e.id,tISO)[0],svNext=(state.service||[]).filter(s=>s.equipment_id===e.id&&s.end_date>=tISO).sort((a,b)=>a.start_date<b.start_date?-1:1)[0];
     const svLine=svNow?`🔧 на сервисе до ${fmtDate(svNow.end_date)}${svNow.reason?' · '+esc(svNow.reason):''}`:(svNext?`🔧 сервис ${fmtDate(svNext.start_date)}–${fmtDate(svNext.end_date)}`:'');
-    return `<div class="row clk" data-editeq="${e.id}"><div class="main"><div class="t">${esc(e.name)}</div><div class="s">${price} · залог ${rub(e.deposit)}${e.serial_number?' · S/N '+esc(e.serial_number):''}</div>${kit?`<div class="s" style="color:var(--faint)">${esc(kit)}</div>`:''}${svLine?`<div class="s" style="color:#64748b">${svLine}</div>`:''}
+    return `<div class="row clk" data-editeq="${e.id}"><div class="main"><div class="t">${esc(e.name)}</div><div class="s">${price} · залог ${rub(e.deposit)}${e.serial_number?' · S/N '+esc(e.serial_number):''}${e.seal_number?' · 🔒 пломба '+esc(e.seal_number):''}</div>${kit?`<div class="s" style="color:var(--faint)">${esc(kit)}</div>`:''}${svLine?`<div class="s" style="color:#64748b">${svLine}</div>`:''}
       <div class="bar"><i style="width:${Math.min(100,roi)}%"></i></div></div>
       <div class="r">${pill(eqLiveStatus(e))}<div class="s num" style="margin-top:6px">окуп. ${roi}%</div></div><span class="chev">›</span></div>`;}).join("")
     ||`<div class="empty">Нет оборудования.</div>`;
@@ -1190,13 +1190,13 @@ function parseComponents(text){return String(text||"").split(/\n/).map(s=>s.trim
 function eqFields(e){return `
     <div class="fld"><label>Название</label><input id="e-name" value="${esc(e.name||'')}" placeholder="напр. Виброплита Wacker"></div>
     <div class="two"><div class="fld"><label>Категория</label><input id="e-cat" value="${esc(e.category||'')}"></div><div class="fld"><label>Инв. №</label><input id="e-inv" value="${esc(e.inv_number||'')}"></div></div>
-    <div class="fld"><label>Серийный номер</label><input id="e-serial" value="${esc(e.serial_number||'')}" placeholder="напр. M56501VAR10614407"></div>
+    <div class="two"><div class="fld"><label>Серийный номер</label><input id="e-serial" value="${esc(e.serial_number||'')}" placeholder="напр. M56501VAR10614407"></div><div class="fld"><label>Номер пломбы</label><input id="e-seal" value="${esc(e.seal_number||'')}" placeholder="напр. S997505"></div></div>
     <div class="two"><div class="fld"><label>Закупочная цена, ₽</label><input type="number" id="e-price" value="${e.purchase_price!=null?e.purchase_price:''}"></div><div class="fld"><label>Залог, ₽</label><input type="number" id="e-dep" value="${e.deposit!=null?e.deposit:''}"></div></div>
     <div class="two"><div class="fld"><label>Тариф: 1-е сутки, ₽</label><input type="number" id="e-rfirst" value="${e.rate_first_day!=null?e.rate_first_day:''}" placeholder="напр. 1500"></div><div class="fld"><label>След. сутки, ₽</label><input type="number" id="e-rnext" value="${e.rate_next_day!=null?e.rate_next_day:''}" placeholder="напр. 1200"></div></div>
     <div class="fld"><label>Базовая ставка/сутки, ₽ (запасная, если тарифы выше пустые)</label><input type="number" id="e-rate" value="${e.daily_rate!=null?e.daily_rate:''}"></div>
     <div class="fld"><label>Комплект (по одной позиции в строке; «2× Геймпад» — с количеством)</label><textarea id="e-comp" rows="4" style="width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:#FBFBFC;font-family:inherit;font-size:15px;resize:vertical" placeholder="Геймпад DualSense&#10;Кабель HDMI&#10;2× Кабель USB-C">${esc(compToText(e.components))}</textarea></div>`;
 }
-function eqPayload(){const rf=val("e-rfirst"),rn=val("e-rnext");return {name:val("e-name"),category:orNull(val("e-cat")),inv_number:orNull(val("e-inv")),serial_number:orNull(val("e-serial")),purchase_price:N(val("e-price")),daily_rate:N(val("e-rate")),rate_first_day:rf===""?null:N(rf),rate_next_day:rn===""?null:N(rn),deposit:N(val("e-dep")),components:parseComponents(el("e-comp")?el("e-comp").value:"")};}
+function eqPayload(){const rf=val("e-rfirst"),rn=val("e-rnext");return {name:val("e-name"),category:orNull(val("e-cat")),inv_number:orNull(val("e-inv")),serial_number:orNull(val("e-serial")),seal_number:orNull(val("e-seal")),purchase_price:N(val("e-price")),daily_rate:N(val("e-rate")),rate_first_day:rf===""?null:N(rf),rate_next_day:rn===""?null:N(rn),deposit:N(val("e-dep")),components:parseComponents(el("e-comp")?el("e-comp").value:"")};}
 function mAddEq(){openM(`<h3>Добавить оборудование</h3>${eqFields({})}<div class="macts"><button class="btn ghost" data-close>Отмена</button><button class="btn amber" data-saveeq>Добавить</button></div>`);}
 async function saveEq(btn){
   if(!val("e-name")){notify("Введите название",true);return;}
