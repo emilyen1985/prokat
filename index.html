@@ -198,7 +198,8 @@ const toLocalInput=dt=>dt.getFullYear()+"-"+pad2(dt.getMonth()+1)+"-"+pad2(dt.ge
 const dayISO=v=>{const dt=new Date(v);return dt.getFullYear()+"-"+pad2(dt.getMonth()+1)+"-"+pad2(dt.getDate());};
 const fmtDT=v=>{if(!v)return "—";const dt=new Date(v);return pad2(dt.getDate())+"."+pad2(dt.getMonth()+1)+" "+pad2(dt.getHours())+":"+pad2(dt.getMinutes());};
 const fmtDTHuman=v=>{if(!v)return "—";const dt=new Date(v);return dt.toLocaleDateString("ru-RU",{day:"numeric",month:"long"})+", "+pad2(dt.getHours())+":"+pad2(dt.getMinutes());};
-const isOverdue=r=>r.status==="active"&&(rPlanEnd(r)<nowTs());
+const GRACE_H=3;/* буфер: сколько часов после срока ещё НЕ считается просрочкой */
+const isOverdue=r=>r.status==="active"&&(rPlanEnd(r).getTime()+GRACE_H*3600000<nowTs());
 /* ==== тарифы: первый / следующий день ==== */
 const rFirst=r=>{const e=getEq(r.equipment_id);return e&&e.rate_first_day!=null?N(e.rate_first_day):N(r.daily_rate);};
 const rNext=r=>{const e=getEq(r.equipment_id);return e&&e.rate_next_day!=null?N(e.rate_next_day):N(r.daily_rate);};
