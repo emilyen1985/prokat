@@ -315,8 +315,8 @@ function clientTier(c){
   if(s.overdueNow>0) return {k:"red",label:"в просрочке",reason:`сейчас просрочка (${s.overdueNow})`+(s.debt?`, долг ${rub(s.debt)}`:""),s};
   if(s.damage>0||s.late>=2) return {k:"amber",label:"осторожно",reason:[s.damage?`удержаний: ${s.damage}`:"",s.late?`просрочек: ${s.late}`:""].filter(Boolean).join(", "),s};
   if(s.done>=2&&s.late===0&&s.damage===0) return {k:"green",label:"надёжный",reason:`${s.done} аренд, всё вовремя`,s};
-  if(s.done>=1&&s.late===0&&s.damage===0) return {k:"green",label:"ок",reason:`${s.done} аренд без нареканий`,s};
-  return {k:"neutral",label:"новый",reason:s.total?"мало истории":"нет прокатов",s};
+  if(s.done>=1) return {k:"green",label:"ок",reason:`${s.done} аренд${s.late?`, возвратов с опозданием: ${s.late}`:" без нареканий"}`,s};
+  return {k:"neutral",label:"новый",reason:s.total?"есть активная/бронь, без завершённых":"нет прокатов",s};
 }
 const TIERC={red:"p-over",amber:"p-warn",green:"p-free",neutral:"p-rep"};
 const tierBadge=t=>`<span class="pill ${TIERC[t.k]}">${t.label}</span>`;
