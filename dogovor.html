@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Договор аренды PS5</title>
+<style>
+:root{--ink:#111;--line:#000;--muted:#555;}
+*{box-sizing:border-box}
+html,body{margin:0;background:#8a8a8a;color:var(--ink);font-family:"Times New Roman",Times,serif}
+.bar{position:sticky;top:0;z-index:10;background:#1f2430;color:#fff;display:flex;gap:10px;align-items:center;padding:10px 14px;font-family:system-ui,Arial,sans-serif;font-size:14px}
+.bar b{font-weight:600}
+.bar .sp{flex:1}
+.bar button{font-family:inherit;font-size:14px;font-weight:600;border:none;border-radius:8px;padding:9px 16px;cursor:pointer}
+.bar .pr{background:#F2A20C;color:#2a1d00}
+.bar .gh{background:#39404e;color:#fff}
+.wrap{max-width:210mm;margin:16px auto;padding:0 8px 40px}
+.page{background:#fff;width:210mm;max-width:100%;margin:0 auto 14px;padding:18mm 16mm;box-shadow:0 2px 14px rgba(0,0,0,.25)}
+h1{font-size:15pt;text-align:center;margin:0 0 2pt;font-weight:700}
+.sub{text-align:center;font-size:11pt;margin:0 0 10pt}
+.row2{display:flex;justify-content:space-between;font-size:11pt;margin-bottom:9pt}
+p{font-size:10pt;line-height:1.2;margin:0 0 3.5pt;text-align:justify}
+h2{font-size:10.5pt;margin:7pt 0 3pt;font-weight:700}
+.party{font-size:10pt;line-height:1.24;margin:0 0 5pt;text-align:justify}
+u.f{text-decoration:none;border-bottom:1px solid #000;padding:0 3px;display:inline-block}
+.small{font-size:11pt}
+table{border-collapse:collapse;width:100%;font-size:11pt;margin:6pt 0}
+th,td{border:1px solid #000;padding:4px 6px;text-align:left;vertical-align:top}
+th{background:#eee;font-weight:700;text-align:center}
+td.c,th.c{text-align:center}
+td.r{text-align:right}
+.sign{display:flex;justify-content:space-between;gap:30px;margin-top:10pt;font-size:11pt}
+.sign>div{flex:1}
+.ln{border-bottom:1px solid #000;min-height:1.1em;display:inline-block;min-width:120px}
+.note-pay{font-size:12pt;margin-top:12pt}
+.app-title{font-size:13pt;font-weight:700;text-align:center;margin:0 0 8pt}
+.hwb{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;font-size:10.5pt;line-height:2.05;margin:0 0 2pt}
+.hw{flex:1 1 120px;min-width:120px;border-bottom:1px solid #000;height:1.05em}
+@media print{
+  html,body{background:#fff}
+  .bar{display:none}
+  .wrap{margin:0;padding:0;max-width:none}
+  .page{box-shadow:none;margin:0;width:auto;padding:0}
+  .page.brk{page-break-before:always}
+  table,tr,.sign{page-break-inside:avoid}
+  @page{size:A4;margin:14mm}
+}
+</style>
+</head>
+<body>
+<div class="bar">
+  <b>Договор аренды PS5</b><span id="binfo"></span>
+  <div class="sp"></div>
+  <button class="gh" onclick="history.length>1?history.back():window.close()">Назад</button>
+  <button class="pr" onclick="window.print()">Печать / Сохранить в PDF</button>
+</div>
+<div class="wrap" id="wrap"><div class="page"><p>Загрузка данных договора…</p></div></div>
+
+<script>
+"use strict";
+const M0=["января","февраля","марта","апреля","мая","июня","июля","августа","сентября","октября","ноября","декабря"];
+const pad=n=>String(n).padStart(2,"0");
+function parseTs(s){if(!s)return null;if(s instanceof Date)return s;s=String(s).trim().replace(" ","T").replace(/([+-]\d\d)$/,"$1:00");const d=new Date(s);return isNaN(d)?null:d;}
+function dmy(iso){if(!iso)return null;const p=String(iso).slice(0,10).split("-");if(p.length<3)return null;return pad(+p[2])+"."+pad(+p[1])+"."+p[0];}
+function dateRu(d){if(!d)return null;return "«"+pad(d.getDate())+"» "+M0[d.getMonth()]+" "+d.getFullYear()+" г.";}
+function timeRu(d){if(!d)return null;return pad(d.getHours())+":"+pad(d.getMinutes());}
+function money(n){n=Math.round(Number(n)||0);return n.toLocaleString("ru-RU").replace(/ /g," ");}
+function rubWords(n){
+  n=Math.round(Math.abs(Number(n)||0));if(n===0)return "ноль рублей";
+  const ones=["","один","два","три","четыре","пять","шесть","семь","восемь","девять"];
+  const onesF=["","одна","две","три","четыре","пять","шесть","семь","восемь","девять"];
+  const teens=["десять","одиннадцать","двенадцать","тринадцать","четырнадцать","пятнадцать","шестнадцать","семнадцать","восемнадцать","девятнадцать"];
+  const tens=["","","двадцать","тридцать","сорок","пятьдесят","шестьдесят","семьдесят","восемьдесят","девяносто"];
+  const hund=["","сто","двести","триста","четыреста","пятьсот","шестьсот","семьсот","восемьсот","девятьсот"];
+  const plur=(x,a,b,c)=>{x=Math.abs(x)%100;const x1=x%10;if(x>10&&x<20)return c;if(x1>1&&x1<5)return b;if(x1===1)return a;return c;};
+  const triad=(num,fem)=>{let s=[];const h=Math.floor(num/100),t=Math.floor((num%100)/10),o=num%10;if(h)s.push(hund[h]);if(t>1){s.push(tens[t]);if(o)s.push((fem?onesF:ones)[o]);}else if(t===1)s.push(teens[o]);else if(o)s.push((fem?onesF:ones)[o]);return s.join(" ");};
+  const parts=[],mld=Math.floor(n/1e9)%1000,mln=Math.floor(n/1e6)%1000,tys=Math.floor(n/1e3)%1000,rub=n%1000;
+  if(mld)parts.push(triad(mld)+" "+plur(mld,"миллиард","миллиарда","миллиардов"));
+  if(mln)parts.push(triad(mln)+" "+plur(mln,"миллион","миллиона","миллионов"));
+  if(tys)parts.push(triad(tys,true)+" "+plur(tys,"тысяча","тысячи","тысяч"));
+  if(rub||!parts.length)parts.push(triad(rub));
+  let w=(parts.join(" ")+" "+plur(n,"рубль","рубля","рублей")).replace(/\s+/g," ").trim();
+  return w.charAt(0).toUpperCase()+w.slice(1);
+}
+const esc=s=>String(s==null?"":s).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+const F=(v,w)=>`<u class="f"${w?` style="min-width:${w}px"`:""}>${v?esc(v):"&nbsp;".repeat(w?Math.round(w/8):10)}</u>`;
+
+function getData(){
+  const h=location.hash||"";const m=h.match(/data=([^&]+)/);
+  if(!m)return null;
+  try{return JSON.parse(decodeURIComponent(m[1]));}catch(e){try{return JSON.parse(decodeURIComponent(escape(atob(m[1]))));}catch(_){return null;}}
+}
+
+function render(){
+  const d=getData();
+  const wrap=document.getElementById("wrap");
+  if(!d){wrap.innerHTML='<div class="page"><p>Нет данных договора. Откройте договор из приложения «Прокат».</p></div>';return;}
+  const c=d.c||{},t=d.terms||{},tool=(d.tools&&d.tools[0])||{};
+  const no=d.contract_no?String(d.contract_no):"____";
+  document.getElementById("binfo").textContent=d.contract_no?(" № "+d.contract_no):"";
+  const start=parseTs(t.startAt)||parseTs(t.start),end=parseTs(t.endAt)||parseTs(t.end);
+  const ddate=d.ddate?dateRu(parseTs(d.ddate+"T00:00")):null;
+  const first=Number(t.rateFirst)||1500,next=Number(t.rateNext)||1200;
+  const total=t.total!=null?Number(t.total):null;
+  const dep=t.deposit!=null?Number(t.deposit):5000;
+  const ex=n=>money(first+(n-1)*next);
+  const blank=!!d.blank;
+  const L='<span class="hw"></span>';
+  const nanim=blank
+    ? `<b>Наниматель</b> (заполняется при встрече):<div class="hwb">ФИО полностью: ${L}</div>
+<div class="hwb">Дата рождения: <span class="hw" style="min-width:150px"></span> Место рождения: <span class="hw" style="min-width:230px"></span></div>
+<div class="hwb">Паспорт РФ: серия <span class="hw" style="min-width:90px"></span> № <span class="hw" style="min-width:150px"></span> код подразделения <span class="hw" style="min-width:120px"></span></div>
+<div class="hwb">Кем выдан: ${L}</div>
+<div class="hwb">Дата выдачи: <span class="hw" style="min-width:160px"></span> Телефон: <span class="hw" style="min-width:220px"></span></div>
+<div class="hwb">Адрес регистрации: ${L}</div>
+<div class="hwb">Фактический адрес: ${L}</div>
+<div class="hwb">Доп. контакт (ФИО, телефон): ${L}</div>`
+    : `<b>Наниматель:</b> ${F(c.fio,260)} (ФИО полностью), дата рождения ${F(dmy(c.bdate),90)}, место рождения ${F("",150)}, паспорт гражданина РФ серия ${F(c.pser,70)} № ${F(c.pnum,100)}, выдан ${F(c.pwho,240)} ${F(dmy(c.pdate),90)}, код подразделения ${F(c.pcode,70)}, адрес регистрации: ${F(c.addr,300)}, фактический адрес: ${F("",260)}, телефон ${F(c.phone,140)}, дополнительный контакт (ФИО, телефон): ${F("",220)}.`;
+  const term21=`2.1. Срок аренды: с ${start?("<b>"+timeRu(start)+"</b> "+dateRu(start)):(F("",40)+" : "+F("",40)+" «___» ________ 20__ г.")} до ${end?("<b>"+timeRu(end)+"</b> "+dateRu(end)):(F("",40)+" : "+F("",40)+" «___» ________ 20__ г.")} Одни сутки аренды равны 24 часам с момента подписания Акта приёма-передачи.`;
+  const comps=Array.isArray(tool.components)?tool.components:[];
+  const actRows=[];
+  actRows.push({name:tool.name||"Приставка Sony PlayStation 5 Slim, с дисководом",serial:tool.serial||"",qty:1});
+  comps.forEach(x=>actRows.push({name:x.name||"",serial:x.serial||"—",qty:x.qty||1}));
+  const actBody=actRows.map((r,i)=>`<tr><td class="c">${i+1}</td><td>${esc(r.name)}</td><td class="c">${esc(r.serial||"—")}</td><td class="c">${r.qty}</td><td class="c">☐</td><td class="c">☐</td></tr>`).join("");
+  const ret=d.ret||null;const retAt=ret?parseTs(ret.when):null;
+
+  const PRIL2=[
+    ["Приставка PS5 Slim 1 ТБ с дисководом","78 000"],
+    ["Дисковод отдельно","13 000"],
+    ["Геймпад DualSense, за шт.","7 000"],
+    ["Зарядная станция для геймпадов","3 500"],
+    ["Кабель HDMI","800"],
+    ["Кабель питания","500"],
+    ["Кабель USB-C, за шт.","500"],
+    ["Сумка для переноски","2 500"],
+    ["Поисковая метка","1 000"],
+  ];
+
+  wrap.innerHTML=`
+  <div class="page">
+    <h1>ДОГОВОР АРЕНДЫ № ${no}</h1>
+    <div class="sub">игровой приставки Sony PlayStation 5 (движимого имущества)</div>
+    <div class="row2"><span>г. Казань</span><span>${ddate||"«___» ______________ 20__ г."}</span></div>
+    <div class="party"><b>Наймодатель:</b> Файзиев Эмиль Энгельсович, дата рождения 18.07.1985, место рождения г. Казань, паспорт гражданина РФ серия 92 05 № 711984, выдан УВД Ново-Савиновского района гор. Казани 15.02.2006, код подразделения 162-005, зарегистрирован по адресу: г. Казань, ул. Фатыха Амирхана, д. 14а, кв. 28; телефон +7 987 173 33 93.</div>
+    <div class="party">${nanim}</div>
+    <p>Стороны заключили настоящий договор о нижеследующем.</p>
+
+    <h2>1. Предмет договора</h2>
+    <p style="border:1.5px solid #000;padding:5pt 8pt;font-size:11pt;margin:0 0 6pt"><b>Передаётся единица:</b> ${esc(tool.name||"PlayStation 5")}${tool.serial?(" · серийный № <b>"+esc(tool.serial)+"</b>"):""}. Сверьте номер на корпусе/в меню консоли.</p>
+    <p>1.1. Наймодатель передаёт Нанимателю во временное владение и пользование за плату игровую приставку Sony PlayStation 5 Slim 1 ТБ с дисководом и принадлежностями (далее — «Имущество») для личного потребительского использования. Договор является договором аренды движимого имущества (ст. 606–625 ГК РФ).</p>
+    <p>1.2. Состав комплекта, серийные номера и состояние Имущества фиксируются в Акте приёма-передачи (Приложение 1), который является неотъемлемой частью договора.</p>
+    <p>1.3. Имущество принадлежит Наймодателю на праве собственности, исправно, проверено в присутствии Нанимателя.</p>
+    <p>1.4. На приставке установлены игры и активированы подписки с учётной записи Наймодателя. Наниматель получает право пользоваться ими на приставке в течение срока аренды, без передачи данных для входа в учётную запись.</p>
+
+    <h2>2. Срок аренды и возврат</h2>
+    <p>${term21}</p>
+    <p>2.2. Выдача и возврат Имущества происходят в г. Казани по адресу, согласованному сторонами в переписке (Авито, мессенджер).</p>
+    <p>2.3. Наниматель вправе продлить срок, сообщив Наймодателю не позднее чем за 3 часа до окончания срока и оплатив дополнительные сутки. Продление действует после подтверждения Наймодателя в переписке.</p>
+    <p>2.4. Наниматель вправе вернуть Имущество досрочно. Плата за начатые сутки не возвращается. Если оплачено несколько суток, Наймодатель возвращает разницу между оплаченной суммой и стоимостью фактически начатых суток по тарифу п. 3.1.</p>
+    <p>2.5. При возврате стороны вместе проверяют комплектность и работоспособность Имущества и подписывают отметку о возврате в Акте (Приложение 1).</p>
+    <p>2.6. За просрочку возврата без согласования Наниматель платит 200 руб. за каждый начатый час. При просрочке более 3 часов вместо почасовой платы взимается 1 200 руб. за каждые начатые сутки просрочки.</p>
+    <p>2.7. Если Имущество не возвращено и Наниматель не выходит на связь более 24 часов после окончания срока, Наймодатель вправе обратиться в полицию с заявлением о невозврате имущества и в суд для взыскания его стоимости по Приложению 2 и платы за весь срок просрочки.</p>
+
+    <h2>3. Стоимость и оплата</h2>
+    <p>3.1. Арендная плата (2 геймпада в комплекте): первые сутки — ${money(first)} руб., каждые следующие сутки — ${money(next)} руб. Например: 2 суток — ${ex(2)} руб., 3 суток — ${ex(3)} руб., 7 суток — ${ex(7)} руб.</p>
+    <p>3.2. Итого по настоящему договору: <b>${total!=null?money(total):"______________"}</b> руб.<br>Сумма прописью: ${total!=null?("<u class=\"f\">"+esc(rubWords(total))+"</u>"):F("",400)} .</p>
+    <p>3.3. Арендная плата и залог вносятся полностью до передачи Имущества наличными или переводом. Наймодатель подтверждает получение денег подписью в настоящем договоре.</p>
+    <p>3.4. Имущество передаётся лицам от 18 лет при предъявлении оригинала паспорта гражданина РФ. Наниматель вносит залог ${money(dep)} (${rubWords(dep).replace(/\s*рубл.*$/i,"")}) руб. Залог возвращается после проверки Имущества Наймодателем — в течение 24 часов с момента возврата, при условии исправного Имущества в полной комплектации и возврата в срок. Наймодатель вправе удержать из залога суммы, указанные в п. 2.6 и разделе 5. Способ возврата залога — наличными или переводом по согласованию сторон.</p>
+
+    <h2>4. Права и обязанности сторон</h2>
+    <p>4.1. Наймодатель обязан:<br>— передать Имущество исправным, в комплекте и проверить его работу при Нанимателе;<br>— объяснить, как подключить и пользоваться приставкой, и оставаться на связи в течение срока аренды;<br>— при неисправности не по вине Нанимателя в течение суток заменить Имущество или вернуть плату за неиспользованное время.</p>
+    <p>4.2. Наниматель обязан:<br>— пользоваться Имуществом бережно и по назначению, только в помещении;<br>— не ставить приставку в закрытые шкафы и ниши, не накрывать её, не допускать попадания жидкостей и падений;<br>— сразу сообщать Наймодателю о любой неисправности и не ремонтировать Имущество самостоятельно;<br>— вернуть Имущество в срок, в полной комплектации и в том же состоянии с учётом нормального износа.</p>
+    <p>4.3. Нанимателю запрещается:<br>— передавать Имущество третьим лицам, сдавать в субаренду, закладывать или продавать (ст. 615 ГК РФ);<br>— вывозить Имущество за пределы г. Казани без согласия Наймодателя;<br>— вскрывать корпус, повреждать или снимать пломбы и наклейки;<br>— выходить из учётной записи Наймодателя, менять её данные и настройки приставки, совершать покупки с её использованием;<br>— удалять игры и системные данные, устанавливать нелицензионное ПО и сбрасывать приставку к заводским настройкам;<br>— использовать Имущество в коммерческих целях (игровые клубы, платные мероприятия).</p>
+    <p>4.4. Наймодатель вправе отказать в выдаче Имущества без объяснения причин до подписания Акта.</p>
+
+    <h2>5. Ответственность</h2>
+    <p>5.1. Наниматель несёт ответственность за сохранность Имущества с момента подписания Акта до отметки о возврате.</p>
+    <p>5.2. При повреждении Имущества по вине Нанимателя он возмещает стоимость ремонта по счёту сервисного центра без наценки Наймодателя, а если ремонт невозможен или дороже замены — стоимость по Приложению 2. За простой на время ремонта Наниматель платит по 1 200 руб. в сутки, но не более чем за 14 суток.</p>
+    <p>5.3. При утрате, хищении или невозврате Имущества Наниматель возмещает его стоимость по Приложению 2 и арендную плату до дня возмещения.</p>
+    <p>5.4. За нарушение запретов п. 4.3 (выход из учётной записи, сброс приставки, удаление игр) Наниматель платит штраф 1 000 руб. Покупки, совершённые с учётной записи Наймодателя, возмещаются в полном размере.</p>
+    <p>5.5. Наниматель уведомлён, что в сумке комплекта находится поисковая метка Наймодателя. Она служит только для поиска Имущества при его невозврате, извлекать и отключать её запрещено.</p>
+
+    <h2>6. Прочие условия</h2>
+    <p>6.1. Договор вступает в силу с момента подписания и действует до возврата Имущества и полного расчёта сторон.</p>
+    <p>6.2. Переписка в мессенджерах и чате Авито по указанным в договоре номерам признаётся надлежащим уведомлением.</p>
+    <p>6.3. Споры стороны решают переговорами, а при недостижении согласия — в суде по законодательству РФ.</p>
+    <p>6.4. Наниматель даёт согласие на обработку своих персональных данных, указанных в договоре, в том числе на снятие копии паспорта, в целях исполнения договора и взыскания задолженности (152-ФЗ «О персональных данных»). Срок хранения — 3 года после исполнения договора. Согласие можно отозвать письменно.</p>
+    <p>6.5. Договор составлен в двух экземплярах, по одному для каждой стороны.</p>
+
+    <h2>Подписи сторон</h2>
+    <p>Подписывая договор, Наниматель подтверждает: ознакомлен и согласен с условиями договора, с Приложением 1 (комплект, серийные номера, состояние) и Приложением 2 (стоимость возмещения); Имущество с полным комплектом получил, проверил включением, претензий к комплектности и состоянию не имеет.</p>
+    <div class="sign">
+      <div><b>Наймодатель</b><br>Файзиев Э. Э.<br>Подпись <span class="ln"></span><br><span class="small">Арендную плату и залог ${money(dep)} ₽ получил.</span></div>
+      <div><b>Наниматель</b><br>${blank?'<span class="ln" style="min-width:160px"></span> (ФИО)':(F(c.fio,180)+" (ФИО)")}<br>Подпись <span class="ln"></span></div>
+    </div>
+  </div>
+
+  <div class="page brk">
+    <div class="app-title">Приложение 1. Акт приёма-передачи и возврата${d.contract_no?(" к договору № "+d.contract_no):""}</div>
+    <table>
+      <thead><tr><th class="c" style="width:28px">№</th><th>Предмет</th><th class="c">Серийный номер</th><th class="c" style="width:48px">Кол-во</th><th class="c" style="width:62px">Выдано</th><th class="c" style="width:76px">Возвращено</th></tr></thead>
+      <tbody>${actBody}</tbody>
+    </table>
+    <p>Состояние при выдаче: исправно, проверено включением. Замечания: ${F("",360)}.</p>
+    <p>Комплект по таблице передал: Файзиев Э. Э. Дата, время выдачи: ${start?("<b>"+timeRu(start)+" "+pad(start.getDate())+"."+pad(start.getMonth()+1)+"."+start.getFullYear()+"</b>"):F("",150)}</p>
+    <p style="margin-top:14pt"><b>Возврат.</b> Оборудование и комплект сдал Наймодателю на проверку.<br>Наниматель: подпись <span class="ln" style="min-width:150px"></span> Дата, время: ${retAt?("<b>"+timeRu(retAt)+" "+pad(retAt.getDate())+"."+pad(retAt.getMonth()+1)+"."+retAt.getFullYear()+"</b>"):F("",150)}</p>
+    <p class="small">Залог ${money(dep)} ₽ возвращается после проверки Имущества Наймодателем (в течение 24 часов), за вычетом стоимости недостающего или повреждённого по вине Нанимателя (п. 2.6 и раздел 5). Способ возврата — наличными или переводом по согласованию.</p>
+    <p>Замечания по итогам проверки: ${ret&&ret.note?("<u class=\"f\">"+esc(ret.note)+"</u>"):F("",340)}.</p>
+
+    <div class="app-title" style="margin-top:16pt">Приложение 2. Стоимость возмещения при утрате или неисправимой поломке${d.contract_no?(" к договору № "+d.contract_no):""}</div>
+    <p class="small">Поломки, которые можно отремонтировать, возмещаются по счёту сервиса (п. 5.2).</p>
+    <table>
+      <thead><tr><th>Предмет</th><th class="c" style="width:160px">Возмещение, руб.</th></tr></thead>
+      <tbody>${PRIL2.map(r=>`<tr><td>${r[0]}</td><td class="r">${r[1]}</td></tr>`).join("")}</tbody>
+    </table>
+    <p class="small" style="margin-top:12pt">С суммами возмещения Наниматель ознакомлен подписанием договора (раздел «Подписи сторон»).</p>
+  </div>
+  `;
+}
+render();
+window.addEventListener("hashchange",render);
+</script>
+</body>
+</html>
