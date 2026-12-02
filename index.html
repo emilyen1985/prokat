@@ -104,6 +104,11 @@ input,select{font-family:inherit;font-size:15px}
 .tlc.tod{outline:2px solid var(--amber);outline-offset:-2px}
 .fdur{padding:6px 12px;font-size:13px;font-weight:600}
 .fdur.on{background:var(--amber);color:#fff;border-color:var(--amber)}
+.chiprow{display:flex;flex-wrap:wrap;gap:7px}
+.cpchip{font-family:inherit;font-size:13px;padding:7px 11px;border:1px solid var(--line);border-radius:9px;background:#FBFBFC;cursor:pointer;color:var(--ink)}
+.cpchip:hover{border-color:var(--amber)}
+.cpchip.off{opacity:.45;cursor:default}
+.cpchip.cpdone{background:var(--amber);color:#fff;border-color:var(--amber)}
 .seg{display:flex;gap:2px;background:var(--line2);padding:2px;border-radius:9px}
 .seg button{padding:6px 12px;border-radius:7px;font-size:13px;font-weight:500;color:var(--muted)}
 .seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
@@ -567,25 +572,30 @@ function mClientReminder(id){
 function mCheckClient(id){
   const c=getCl(id);if(!c)return;
   const fio=c.full_name||"";
-  const bd=c.birth_date?fmtDate(c.birth_date):"—";
-  const passFull=((c.passport_series||"")+" "+(c.passport_number||"")).trim();
+  const parts=fio.split(/\s+/).filter(Boolean);
+  const fam=parts[0]||"",nam=parts[1]||"",otch=parts.slice(2).join(" ")||"";
+  const bd=c.birth_date?fmtDate(c.birth_date):"";
+  const ser=c.passport_series||"",num=c.passport_number||"";
   const addr=c.address||"";
+  const chip=(label,val)=>val?`<button type="button" class="cpchip" data-cpval="${esc(val)}">${label}: <b>${esc(val)}</b></button>`:`<button type="button" class="cpchip off" disabled>${label}: —</button>`;
   openM(`<h3>Проверка клиента</h3>
-    <div class="note plain" style="margin-bottom:10px"><b>${esc(fio)}</b></div>
+    <div class="note plain" style="margin-bottom:10px"><b>${esc(fio)}</b> · нажми на поле — скопируется только оно, вставь на сайте в нужную графу.</div>
     <div class="section" style="padding:12px 14px;margin-bottom:10px">
-      <div style="font-weight:700;margin-bottom:5px">🔍 Долги у приставов (ФССП)</div>
-      <div class="s" style="color:var(--muted);margin-bottom:9px">ФИО: <b>${esc(fio||"—")}</b><br>Дата рождения: <b>${bd}</b><br>Регион — по адресу регистрации${addr?": "+esc(addr):""}</div>
-      <div class="macts" style="gap:8px"><button class="btn ghost sm" id="cp-fio">Копировать ФИО</button><a class="btn amber sm" href="https://fssp.gov.ru/iss/ip" target="_blank" rel="noopener" style="text-decoration:none">Открыть банк ФССП ↗</a></div>
+      <div style="font-weight:700;margin-bottom:7px">🔍 Долги у приставов (ФССП)</div>
+      <div class="chiprow">${chip("Фамилия",fam)}${chip("Имя",nam)}${chip("Отчество",otch)}${chip("Дата рожд.",bd)}</div>
+      <div class="s" style="color:var(--faint);margin:4px 0 9px">Регион на сайте выбери по адресу${addr?": "+esc(addr):""}</div>
+      <a class="btn amber sm" href="https://fssp.gov.ru/iss/ip" target="_blank" rel="noopener" style="text-decoration:none;display:inline-block">Открыть банк ФССП ↗</a>
     </div>
     <div class="section" style="padding:12px 14px;margin-bottom:10px">
-      <div style="font-weight:700;margin-bottom:5px">🪪 Паспорт действителен? (Госуслуги)</div>
-      <div class="s" style="color:var(--muted);margin-bottom:9px">Серия и номер: <b>${esc(passFull||"— не заполнен —")}</b></div>
-      <div class="macts" style="gap:8px"><button class="btn ghost sm" id="cp-pass"${passFull?"":" disabled"}>Копировать серию/номер</button><a class="btn amber sm" href="https://www.gosuslugi.ru/621102/1/form" target="_blank" rel="noopener" style="text-decoration:none">Проверить на Госуслугах ↗</a></div>
+      <div style="font-weight:700;margin-bottom:7px">🪪 Паспорт действителен? (Госуслуги)</div>
+      <div class="chiprow">${chip("Серия",ser)}${chip("Номер",num)}${chip("Фамилия",fam)}${chip("Имя",nam)}</div>
+      <a class="btn amber sm" href="https://www.gosuslugi.ru/621102/1/form" target="_blank" rel="noopener" style="text-decoration:none;display:inline-block;margin-top:6px">Проверить на Госуслугах ↗</a>
     </div>
-    <div class="note plain">Откроется официальный сайт. <b>ФССП:</b> выбери регион, вставь ФИО и дату рождения, введи капчу. <b>Госуслуги:</b> нужен вход в твой аккаунт, капчи нет — вводишь серию и номер, сервис покажет, действителен ли паспорт. В приложении ничего не сохраняется.</div>
+    <div class="note plain"><b>Как быстро:</b> открой сайт → вернись сюда → нажми «Серия» → вставь в поле «Серия» → снова сюда → «Номер» → вставь, и так каждое поле. Капча только у ФССП; на Госуслугах нужен вход. В приложении ничего не сохраняется.</div>
     <div class="macts" style="margin-top:10px"><button class="btn ghost" data-close>Закрыть</button></div>`);
-  const a=el("cp-fio");if(a)a.addEventListener("click",()=>copyStr(fio));
-  const b=el("cp-pass");if(b&&passFull)b.addEventListener("click",()=>copyStr(passFull));
+  const cpy=(v,ch)=>{const done=()=>{if(ch){ch.classList.add("cpdone");setTimeout(()=>ch.classList.remove("cpdone"),700);}notify("Скопировано: "+v);};
+    if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(v).then(done,()=>{fbCopy(v);done();});else{fbCopy(v);done();}};
+  document.querySelectorAll(".cpchip[data-cpval]").forEach(ch=>ch.addEventListener("click",()=>cpy(ch.dataset.cpval,ch)));
 }
 function mFreeDates(){
   fdY=calY;fdM=calM;
