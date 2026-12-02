@@ -578,11 +578,11 @@ function mCheckClient(id){
       <div class="macts" style="gap:8px"><button class="btn ghost sm" id="cp-fio">Копировать ФИО</button><a class="btn amber sm" href="https://fssp.gov.ru/iss/ip" target="_blank" rel="noopener" style="text-decoration:none">Открыть банк ФССП ↗</a></div>
     </div>
     <div class="section" style="padding:12px 14px;margin-bottom:10px">
-      <div style="font-weight:700;margin-bottom:5px">🪪 Паспорт действителен? (МВД)</div>
+      <div style="font-weight:700;margin-bottom:5px">🪪 Паспорт действителен? (Госуслуги)</div>
       <div class="s" style="color:var(--muted);margin-bottom:9px">Серия и номер: <b>${esc(passFull||"— не заполнен —")}</b></div>
-      <div class="macts" style="gap:8px"><button class="btn ghost sm" id="cp-pass"${passFull?"":" disabled"}>Копировать серию/номер</button><a class="btn amber sm" href="https://сервисы.гувм.мвд.рф/info-service.htm?sid=2000" target="_blank" rel="noopener" style="text-decoration:none">Открыть сервис МВД ↗</a></div>
+      <div class="macts" style="gap:8px"><button class="btn ghost sm" id="cp-pass"${passFull?"":" disabled"}>Копировать серию/номер</button><a class="btn amber sm" href="https://www.gosuslugi.ru/621102/1/form" target="_blank" rel="noopener" style="text-decoration:none">Проверить на Госуслугах ↗</a></div>
     </div>
-    <div class="note plain">Откроется официальный сайт. Для ФССП выбери регион и вставь ФИО+дату рождения; для МВД вставь серию и номер. На обоих сайтах нужно ввести капчу — результат покажет сам сайт. В приложении ничего не сохраняется.</div>
+    <div class="note plain">Откроется официальный сайт. <b>ФССП:</b> выбери регион, вставь ФИО и дату рождения, введи капчу. <b>Госуслуги:</b> нужен вход в твой аккаунт, капчи нет — вводишь серию и номер, сервис покажет, действителен ли паспорт. В приложении ничего не сохраняется.</div>
     <div class="macts" style="margin-top:10px"><button class="btn ghost" data-close>Закрыть</button></div>`);
   const a=el("cp-fio");if(a)a.addEventListener("click",()=>copyStr(fio));
   const b=el("cp-pass");if(b&&passFull)b.addEventListener("click",()=>copyStr(passFull));
