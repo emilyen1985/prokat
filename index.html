@@ -464,7 +464,7 @@ function vDash(){
   const rows=att.map(r=>{const e=getEq(r.equipment_id),c=getCl(r.client_id),over=isOverdue(r);
     return `<div class="row"><div class="main"><div class="t">${e?esc(e.name):'—'}${r.contract_number?` <span style="color:var(--faint);font-weight:400">№${r.contract_number}</span>`:''}</div><div class="s">${c?esc(c.full_name):'—'} · ${fmtDT(rStart(r))}→${fmtDT(rPlanEnd(r))}${over?' · просрочка':''} · долг ${rub(debtOf(r))}</div></div>
       <div class="r">${pill(over?"overdue":"rented")}</div>
-      <div class="acts"><button class="btn ghost sm" data-doc="${r.id}">Договор</button><button class="btn sm" data-return="${r.id}">Вернуть</button><button class="btn ghost sm" data-extend="${r.id}">Продлить</button><button class="btn ghost sm" data-remindcl="${r.id}">✉ Клиенту</button><button class="btn ghost sm" data-photos="${r.id}">📷${photosOf(r.id).length||''}</button></div></div>`;}).join("")
+      <div class="acts"><button class="btn ghost sm" data-doc="${r.id}">Договор</button><button class="btn sm" data-return="${r.id}">Вернуть</button><button class="btn ghost sm" data-extend="${r.id}">Продлить</button><button class="btn ghost sm" data-remindcl="${r.id}">✉ Клиенту</button><button class="btn ghost sm" data-photos="${r.id}">📷${photosOf(r.id).length||''}</button><button class="btn ghost sm" data-scans="${r.id}">📄${scansOf(r.id).length||''}</button></div></div>`;}).join("")
     ||`<div class="empty">Сейчас ничего не в аренде.</div>`;
   const m=periodMetrics(),dUp=m.delta>=0;
   const deltaTxt=`<span style="color:${dUp?'var(--green)':'var(--red)'};font-weight:600">${dUp?'▲':'▼'} ${Math.abs(m.delta)}%</span> <span style="color:var(--muted)">к прошл.</span>`;
@@ -500,7 +500,7 @@ function vRent(){
     let right,acts,dates;
     if(r.status==="active"){
       right=`${pill(over?"overdue":"rented")}<div class="s num" style="margin-top:4px">начислено ${rub(accrued(r))} · долг ${rub(debtOf(r))}</div>`;
-      acts=`<div class="acts"><button class="btn ghost sm" data-doc="${r.id}">Договор</button><button class="btn sm" data-return="${r.id}">Вернуть</button><button class="btn ghost sm" data-extend="${r.id}">Продлить</button><button class="btn ghost sm" data-remindcl="${r.id}">✉ Клиенту</button><button class="btn ghost sm" data-photos="${r.id}">📷${photosOf(r.id).length||''}</button></div>`;
+      acts=`<div class="acts"><button class="btn ghost sm" data-doc="${r.id}">Договор</button><button class="btn sm" data-return="${r.id}">Вернуть</button><button class="btn ghost sm" data-extend="${r.id}">Продлить</button><button class="btn ghost sm" data-remindcl="${r.id}">✉ Клиенту</button><button class="btn ghost sm" data-photos="${r.id}">📷${photosOf(r.id).length||''}</button><button class="btn ghost sm" data-scans="${r.id}">📄${scansOf(r.id).length||''}</button></div>`;
       dates=`${fmtDT(rStart(r))}→${fmtDT(rPlanEnd(r))}`;
     }else if(r.status==="booked"){
       const price=r.total_price!=null?r.total_price:priceDays(rFirst(r),rNext(r),plannedDays(r));
@@ -509,7 +509,7 @@ function vRent(){
       dates=`${fmtDT(rStart(r))}→${fmtDT(rPlanEnd(r))}`;
     }else{
       right=`<span class="pill ${debtOf(r)>0?'p-over':'p-free'}">${debtOf(r)>0?'долг':'возвращён'}</span><div class="s num" style="margin-top:4px">${rentalDays(r)} сут · ${rub(r.final_charge)}${debtOf(r)>0?' · долг '+rub(debtOf(r)):''}</div>`;
-      acts=`<div class="acts"><button class="btn ghost sm" data-doc="${r.id}">Договор</button><button class="btn ghost sm" data-fixdone="${r.id}">Исправить</button><button class="btn ghost sm" data-editno="${r.id}">№ договора</button><button class="btn ghost sm" data-photos="${r.id}">📷${photosOf(r.id).length||''}</button></div>`;
+      acts=`<div class="acts"><button class="btn ghost sm" data-doc="${r.id}">Договор</button><button class="btn ghost sm" data-fixdone="${r.id}">Исправить</button><button class="btn ghost sm" data-editno="${r.id}">№ договора</button><button class="btn ghost sm" data-photos="${r.id}">📷${photosOf(r.id).length||''}</button><button class="btn ghost sm" data-scans="${r.id}">📄${scansOf(r.id).length||''}</button></div>`;
       dates=`${fmtDT(rStart(r))}→${fmtDT(rActualEnd(r))}`;
     }
     return `<div class="row"><div class="main"><div class="t">${e?esc(e.name):'—'}${no}</div><div class="s">${c?esc(c.full_name):'—'} · ${dates}</div></div>
@@ -864,7 +864,8 @@ async function saveExpEdit(id,btn){if(!N(val("x-amount"))){notify("Введит�
 async function delExp(id){if(!confirm("Удалить расход? Необратимо."))return;const {error}=await sb.from("expenses").delete().eq("id",id);if(error){notify("Ошибка: "+error.message,true);return;}closeM();await loadAll();render();notify("Удалено");}
 
 /* ==== фото состояния ==== */
-const photosOf=id=>state.photos.filter(p=>p.rental_id===id);
+const photosOf=id=>state.photos.filter(p=>p.rental_id===id&&p.kind!=="contract");
+const scansOf=id=>state.photos.filter(p=>p.rental_id===id&&p.kind==="contract");
 function fileToJpeg(file,maxDim,quality){maxDim=maxDim||1600;quality=quality||0.82;
   return new Promise((resolve,reject)=>{
     const url=URL.createObjectURL(file);const img=new Image();
@@ -933,6 +934,45 @@ async function uploadPhoto(rentalId,kind,blob){
   if(up.error)throw up.error;
   const ins=await sb.from("rental_photos").insert([{rental_id:rentalId,kind,storage_path:path}]);
   if(ins.error)throw ins.error;
+}
+async function uploadScan(rentalId,file){
+  const isPdf=/pdf/i.test(file.type||"")||/\.pdf$/i.test(file.name||"");
+  let blob,ext,ct;
+  if(isPdf){blob=file;ext="pdf";ct="application/pdf";}
+  else{blob=await fileToJpeg(file,2000,0.85);ext="jpg";ct="image/jpeg";}
+  const path=rentalId+"/contract-"+Date.now()+"-"+Math.random().toString(36).slice(2,7)+"."+ext;
+  const up=await sb.storage.from("rental-photos").upload(path,blob,{contentType:ct,upsert:false});
+  if(up.error)throw up.error;
+  const ins=await sb.from("rental_photos").insert([{rental_id:rentalId,kind:"contract",storage_path:path}]);
+  if(ins.error)throw ins.error;
+}
+async function mScans(id){
+  const r=state.rentals.find(x=>x.id===id);
+  const c=r?getCl(r.client_id):null,e=r?getEq(r.equipment_id):null;
+  const sub=[r&&r.contract_number?"№"+r.contract_number:"",c?esc(c.full_name):"",e?esc(e.name):""].filter(Boolean).join(" · ");
+  openM(`<h3>Скан договора</h3><div class="empty">Загрузка…</div>`);
+  const list=scansOf(id);let urls={};
+  if(list.length){const su=await sb.storage.from("rental-photos").createSignedUrls(list.map(p=>p.storage_path),3600);
+    (su.data||[]).forEach((x,i)=>{if(x.signedUrl)urls[list[i].storage_path]=x.signedUrl;});}
+  const cells=list.map(p=>{
+    const pdf=/\.pdf$/i.test(p.storage_path),u=urls[p.storage_path]||"";
+    const prev=pdf?`<div style="display:flex;align-items:center;justify-content:center;height:96px;background:var(--line2);border-radius:10px;border:1px solid var(--line);font-size:30px">📄</div>`
+      :`<img src="${u}" style="width:100%;height:96px;object-fit:cover;border-radius:10px;border:1px solid var(--line)">`;
+    return `<div style="position:relative">${prev}
+      <a href="${u}" target="_blank" rel="noopener" class="btn ghost sm" style="display:block;text-align:center;margin-top:5px">Открыть${pdf?' (PDF)':''}</a>
+      <button class="btn icon" data-delscan="${p.id}" style="position:absolute;top:4px;right:4px;padding:2px 7px;background:rgba(255,255,255,.9)">✕</button></div>`;}).join("");
+  mo.innerHTML=`<h3>Скан договора${sub?` <span style="font-size:13px;font-weight:400;color:var(--muted)">${sub}</span>`:""}</h3>
+    <div class="note plain">Прикрепи фото или PDF подписанного договора — хранится в облаке. Бумажный оригинал держишь в папке.</div>
+    <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:10px">${cells||'<div class="empty" style="grid-column:1/-1">Пока нет сканов</div>'}</div>
+    <label class="btn ghost sm" style="display:inline-block;margin-top:10px">+ Прикрепить скан (фото или PDF)<input type="file" accept="image/*,application/pdf" multiple data-scaninput data-rid="${id}" style="display:none"></label>
+    <div class="macts" style="margin-top:14px"><button class="btn ghost" data-close>Закрыть</button></div>`;
+}
+async function delScan(id){
+  const p=state.photos.find(x=>x.id===id);if(!p)return;
+  if(!confirm("Удалить скан?"))return;
+  await sb.storage.from("rental-photos").remove([p.storage_path]);
+  await sb.from("rental_photos").delete().eq("id",id);
+  await loadAll();mScans(p.rental_id);notify("Удалено");
 }
 async function mPhotos(id){
   openM(`<h3>Фото состояния</h3><div class="empty">Загрузка…</div>`);
@@ -1348,6 +1388,14 @@ async function saveCl(btn){
   try{const {error}=await sb.from("clients").insert([clPayload()]);if(error)throw error;closeM();await loadAll();render();notify("Клиент добавлен");}
   catch(e){notify("Не сохранилось: "+e.message,true);btn.disabled=false;}
 }
+function clScansBlock(id){
+  const crs=state.rentals.filter(r=>r.client_id===id).sort((a,b)=>rStart(b)-rStart(a));
+  if(!crs.length)return "";
+  const rows=crs.map(r=>{const e=getEq(r.equipment_id),n=scansOf(r.id).length;
+    return `<div class="row" style="padding:8px 2px"><div class="main"><div class="t" style="font-size:13.5px">${r.contract_number?'№'+r.contract_number+' · ':''}${e?esc(e.name):'—'}</div><div class="s">${fmtDT(rStart(r))}</div></div><button class="btn ghost sm" data-scans="${r.id}">📄${n?' '+n:''}</button></div>`;}).join("");
+  return `<div style="font-size:13px;font-weight:600;color:var(--muted);margin-bottom:2px">Договоры клиента · сканы</div>
+    <div style="border:1px solid var(--line);border-radius:12px;margin-bottom:12px;max-height:230px;overflow:auto">${rows}</div>`;
+}
 function mEditCl(id){
   const c=getCl(id);if(!c)return;const t=clientTier(c),s=t.s;
   const stats=`<div class="note plain">
@@ -1358,6 +1406,7 @@ function mEditCl(id){
     <button class="btn amber" data-newrent="${id}" style="width:100%;margin-bottom:8px">🎮 Новый прокат этому клиенту</button>
     <button class="btn ghost" data-checkcl="${id}" style="width:100%;margin-bottom:8px">🛡 Проверить клиента (долги ФССП / паспорт МВД)</button>
     <button class="btn ghost" data-chatins="${id}" style="width:100%;margin-bottom:12px">📝 Разобрать переписку с клиентом</button>
+    ${clScansBlock(id)}
     ${clFields(c)}
     <label class="chk"><input type="checkbox" id="c-bl" ${c.blacklisted?'checked':''}> В чёрный список (блокировать выдачу)</label>
     <div class="fld"><label>Причина / заметка</label><input id="c-blnote" value="${esc(c.blacklist_note||'')}" placeholder="напр. не вернул вовремя, повредил"></div>
@@ -1456,6 +1505,8 @@ document.addEventListener("click",e=>{
   else if(D.delexp)delExp(D.delexp);
   else if(D.photos)mPhotos(D.photos);
   else if(D.delphoto)delPhoto(D.delphoto);
+  else if(D.scans)mScans(D.scans);
+  else if(D.delscan)delScan(D.delscan);
   else if(D.backup){closeM();D.backup==="data"?backupData():D.backup==="csv"?exportRentalsCSV():backupFull();}
   else if(D.savenew!=null)saveNew(b);
   else if(D.savereturn)saveReturn(D.savereturn,b);
@@ -1487,6 +1538,14 @@ document.addEventListener("change",async e=>{
   if(ocr){const f=ocr.files[0];ocr.value="";if(f)scanPassport(f);return;}
   const reg=e.target.closest("input[data-reginput]");
   if(reg){const f=reg.files[0];reg.value="";if(f)scanReg(f);return;}
+  const scn=e.target.closest("input[data-scaninput]");
+  if(scn){const rid=scn.dataset.rid,files=[...scn.files];scn.value="";
+    if(!files.length)return;
+    notify("Загрузка скана…");
+    try{for(const f of files){await uploadScan(rid,f);}
+      await loadAll();mScans(rid);notify("Скан добавлен");}
+    catch(err){notify("Ошибка скана: "+err.message,true);}
+    return;}
   const inp=e.target.closest("input[data-photoinput]");
   if(!inp)return;
   const kind=inp.dataset.photoinput,rid=inp.dataset.rid,files=[...inp.files];inp.value="";
