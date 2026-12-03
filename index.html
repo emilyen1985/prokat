@@ -115,12 +115,12 @@ input,select{font-family:inherit;font-size:15px}
 .gcal-head{margin-bottom:4px}
 .gcal-name{display:flex;align-items:center;font-weight:600;font-size:13px;padding-right:12px;cursor:pointer;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-top:1px solid var(--line)}
 .gcal-name:hover{color:var(--blue)}
-.gcal-days{flex:1;display:grid;gap:3px}
+.gcal-days{flex:1;display:grid;gap:0}
 .gday{text-align:center;font-size:11px;color:var(--muted);padding-bottom:3px}
 .gday.tod{color:var(--amber);font-weight:700}.gday.we{color:#9aa0a6}
 .gcal-row{min-height:54px}
-.gcal-track{flex:1;display:grid;gap:3px;position:relative;align-items:center;border-top:1px solid var(--line)}
-.gbar{height:34px;border-radius:8px;display:flex;align-items:center;padding:0 10px;color:#fff;font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.12);min-width:0}
+.gcal-track{flex:1;display:grid;gap:0;position:relative;align-items:center;border-top:1px solid var(--line);background-image:repeating-linear-gradient(to right,var(--line2) 0 1px,transparent 1px var(--colw,calc(100%/31)))}
+.gbar{height:34px;margin:0 1px;border-radius:8px;display:flex;align-items:center;padding:0 10px;color:#fff;font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.12);min-width:0}
 .gbar.ac{background:var(--blue)}.gbar.bk{background:var(--amber)}.gbar.ov{background:var(--red)}.gbar.dn{background:var(--grey)}.gbar.sv{background:#64748b}
 .gtodayline{position:absolute;top:0;bottom:0;width:2px;background:var(--amber);opacity:.65;pointer-events:none;border-radius:2px}
 .seg{display:flex;gap:2px;background:var(--line2);padding:2px;border-radius:9px}
@@ -580,7 +580,7 @@ function calTimeline(units){
   const rows=units.map(e=>{
     const bars=barsFor(e).map(b=>`<div class="gbar ${b.cls}" style="grid-column:${b.sd}/${b.ed+1}"${b.rid?` data-calday="${e.id}|${calY}-${pad2(calM+1)}-${pad2(b.day)}"`:''} title="${esc(b.title)}">${esc(b.label)}</div>`).join("");
     const tl=todayD?`<div class="gtodayline" style="left:calc((${todayD} - 0.5)/${dim}*100%)"></div>`:'';
-    return `<div class="gcal-row"><div class="gcal-name" data-caleqpick="${e.id}" title="${esc(e.name)}">${esc(e.name)}</div><div class="gcal-track" style="grid-template-columns:repeat(${dim},1fr)">${bars}${tl}</div></div>`;
+    return `<div class="gcal-row"><div class="gcal-name" data-caleqpick="${e.id}" title="${esc(e.name)}">${esc(e.name)}</div><div class="gcal-track" style="grid-template-columns:repeat(${dim},1fr);--colw:calc(100%/${dim})">${bars}${tl}</div></div>`;
   }).join("");
   return `<div class="section" style="padding:14px">
     <div class="gcal">
