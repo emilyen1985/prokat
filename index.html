@@ -109,6 +109,20 @@ input,select{font-family:inherit;font-size:15px}
 .cpchip:hover{border-color:var(--amber)}
 .cpchip.off{opacity:.45;cursor:default}
 .cpchip.cpdone{background:var(--amber);color:#fff;border-color:var(--amber)}
+.gcal{overflow-x:auto}
+.gcal-head,.gcal-row{display:flex;align-items:stretch;min-width:860px}
+.gcal-name-sp,.gcal-name{width:210px;min-width:210px;flex:none}
+.gcal-head{margin-bottom:4px}
+.gcal-name{display:flex;align-items:center;font-weight:600;font-size:13px;padding-right:12px;cursor:pointer;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-top:1px solid var(--line)}
+.gcal-name:hover{color:var(--blue)}
+.gcal-days{flex:1;display:grid;gap:3px}
+.gday{text-align:center;font-size:11px;color:var(--muted);padding-bottom:3px}
+.gday.tod{color:var(--amber);font-weight:700}.gday.we{color:#9aa0a6}
+.gcal-row{min-height:54px}
+.gcal-track{flex:1;display:grid;gap:3px;position:relative;align-items:center;border-top:1px solid var(--line)}
+.gbar{height:34px;border-radius:8px;display:flex;align-items:center;padding:0 10px;color:#fff;font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.12);min-width:0}
+.gbar.ac{background:var(--blue)}.gbar.bk{background:var(--amber)}.gbar.ov{background:var(--red)}.gbar.dn{background:var(--grey)}.gbar.sv{background:#64748b}
+.gtodayline{position:absolute;top:0;bottom:0;width:2px;background:var(--amber);opacity:.65;pointer-events:none;border-radius:2px}
 .seg{display:flex;gap:2px;background:var(--line2);padding:2px;border-radius:9px}
 .seg button{padding:6px 12px;border-radius:7px;font-size:13px;font-weight:500;color:var(--muted)}
 .seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
@@ -540,20 +554,41 @@ function monthGrid(e){
 }
 function calTimeline(units){
   const dim=new Date(calY,calM+1,0).getDate();
-  const days=[];for(let d=1;d<=dim;d++)days.push(d);
+  const mStart=new Date(calY,calM,1),mEnd=new Date(calY,calM,dim,23,59,59);
   const isTod=d=>today.getFullYear()===calY&&today.getMonth()===calM&&today.getDate()===d;
   const we=d=>{const g=new Date(calY,calM,d).getDay();return g===0||g===6;};
-  const head=`<tr><th class="tl-corner"></th>${days.map(d=>`<th class="tl-dh${isTod(d)?' tod':''}${we(d)?' we':''}">${d}</th>`).join("")}</tr>`;
+  const todayD=(today.getFullYear()===calY&&today.getMonth()===calM)?today.getDate():0;
+  const dayNum=D=>D<mStart?1:(D>mEnd?dim:D.getDate());
+  const shortName=s=>{const p=String(s||"").split(/\s+/).filter(Boolean);return p.slice(0,2).join(" ")||"—";};
+  const barsFor=e=>{
+    const out=[];
+    state.rentals.filter(r=>r.equipment_id===e.id&&(r.status==="active"||r.status==="booked"||r.status==="done")).forEach(r=>{
+      const s=rStart(r),en=(r.status==="done"?rActualEnd(r):rPlanEnd(r));
+      if(!s||!en||en<mStart||s>mEnd)return;
+      const cls=r.status==="booked"?"bk":(r.status==="done"?"dn":(isOverdue(r)?"ov":"ac"));
+      const c=getCl(r.client_id);
+      out.push({sd:dayNum(s),ed:dayNum(en),cls,label:c?shortName(c.full_name):"—",title:(c?c.full_name+" · ":"")+fmtDate(iso(s))+" → "+fmtDate(iso(en)),rid:r.id,day:dayNum(s)});
+    });
+    (state.service||[]).filter(v=>v.equipment_id===e.id).forEach(v=>{
+      const s=parseLocalDay(v.start_date),en=parseLocalDay(v.end_date);
+      if(en<mStart||s>mEnd)return;
+      out.push({sd:dayNum(s),ed:dayNum(en),cls:"sv",label:"сервис",title:"Сервис"+(v.reason?": "+v.reason:"")});
+    });
+    return out.sort((a,b)=>a.sd-b.sd);
+  };
+  let headDays="";for(let d=1;d<=dim;d++)headDays+=`<div class="gday${isTod(d)?' tod':''}${we(d)?' we':''}">${d}</div>`;
   const rows=units.map(e=>{
-    const tds=days.map(d=>{
-      const dISO=calY+"-"+pad2(calM+1)+"-"+pad2(d);
-      const rs=rentalsOnDay(e.id,dISO),sv=serviceOnDay(e.id,dISO),cls=rs.length?dayClass(rs):(sv.length?"cd-serv":"");
-      return `<td class="tlc ${cls}${isTod(d)?' tod':''}"${rs.length?` data-calday="${e.id}|${dISO}" title="${esc(e.name)} · ${pad2(d)}.${pad2(calM+1)}"`:(sv.length?` title="Сервис: ${esc(sv[0].reason||'ремонт')}"`:'')}></td>`;
-    }).join("");
-    return `<tr><td class="tl-name" data-caleqpick="${e.id}">${esc(e.name)}</td>${tds}</tr>`;
+    const bars=barsFor(e).map(b=>`<div class="gbar ${b.cls}" style="grid-column:${b.sd}/${b.ed+1}"${b.rid?` data-calday="${e.id}|${calY}-${pad2(calM+1)}-${pad2(b.day)}"`:''} title="${esc(b.title)}">${esc(b.label)}</div>`).join("");
+    const tl=todayD?`<div class="gtodayline" style="left:calc((${todayD} - 0.5)/${dim}*100%)"></div>`:'';
+    return `<div class="gcal-row"><div class="gcal-name" data-caleqpick="${e.id}" title="${esc(e.name)}">${esc(e.name)}</div><div class="gcal-track" style="grid-template-columns:repeat(${dim},1fr)">${bars}${tl}</div></div>`;
   }).join("");
-  return `<div class="section" style="padding:12px 14px"><div class="tlwrap"><table class="tl"><thead>${head}</thead><tbody>${rows}</tbody></table></div>
-    <div style="font-size:11px;color:var(--faint);margin-top:8px">Нажми на день — детали аренды. Нажми на название единицы — подробный месяц.</div></div>`;
+  return `<div class="section" style="padding:14px">
+    <div class="gcal">
+      <div class="gcal-head"><div class="gcal-name-sp"></div><div class="gcal-days" style="grid-template-columns:repeat(${dim},1fr)">${headDays}</div></div>
+      ${rows}
+    </div>
+    <div style="font-size:12px;color:var(--faint);margin-top:10px">Полоса — аренда или бронь с именем клиента. Нажми на полосу — детали; на название единицы — подробный месяц.</div>
+  </div>`;
 }
 let fdY=0,fdM=0,fdSel=null;
 function copyStr(s){const done=()=>notify("Скопировано — вставь клиенту");
