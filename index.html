@@ -982,6 +982,7 @@ function mNew(presetEq,preClient){
   const baseEq=state.equipment.filter(e=>e.status!=="retired"&&e.status!=="repair");
   if(!baseEq.length){openM(`<h3>Новый прокат</h3><div class="empty">Нет доступного оборудования.</div><div class="macts"><button class="btn ghost" data-close>Закрыть</button></div>`);return;}
   const start0=roundNow(),plan0=new Date(start0.getTime()+DAY);
+  const nextNo=state.rentals.reduce((m,x)=>Math.max(m,x.contract_number||0),0)+1;
   const eqOptions=(sD,pD,selId)=>{
     const avail=baseEq.filter(e=>!eqBusyInWindow(e.id,sD,pD));
     if(!avail.length)return `<option value="">— на эти даты всё занято —</option>`;
@@ -997,7 +998,7 @@ function mNew(presetEq,preClient){
     <div class="note plain" id="f-calc" style="margin-bottom:12px"></div>
     <div class="two"><div class="fld"><label>Сумма аренды, ₽</label><input type="number" id="f-total" value=""></div><div class="fld"><label>Залог, ₽</label><input type="number" id="f-dep" value=""></div></div>
     <div class="fld"><label>Предоплата, ₽ <span style="color:var(--faint);font-weight:400">(= сумме, клиент платит вперёд)</span></label><input type="number" id="f-pre" value=""></div>
-    <div class="fld"><label>№ договора (вписывается вручную)</label><input type="number" id="f-no" value="" placeholder="например 4"></div>
+    <div class="fld"><label>№ договора <span style="color:var(--faint);font-weight:400">(посчитался автоматически, можно изменить)</span></label><input type="number" id="f-no" value="${nextNo}" placeholder="например 4"></div>
     <div id="f-extra"></div>
     <div class="macts"><button class="btn ghost" data-close>Отмена</button><button class="btn amber" data-savenew>Оформить</button></div>`);
   const seq=el("f-eq");
