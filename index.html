@@ -356,7 +356,7 @@ function openContract(id,mode){
   const payload={
     ddate:iso(today),docmode:mode,
     contract_no:r.contract_number||null,
-    c:{fio:c.full_name||"",bdate:c.birth_date||"",pser:c.passport_series||"",pnum:c.passport_number||"",pcode:c.passport_code||"",
+    c:{fio:c.full_name||"",bdate:c.birth_date||"",bplace:c.birth_place||"",pser:c.passport_series||"",pnum:c.passport_number||"",pcode:c.passport_code||"",
        pwho:c.passport_issued_by||"",pdate:c.passport_issue_date||"",addr:c.address||"",phone:c.phone||""},
     tools:[{name:e?e.name:"",kit:kitText(e),serial:e&&e.serial_number||"",components:e&&Array.isArray(e.components)?e.components:[],val:e?e.purchase_price:""}],
     terms:{start:startISO,end:endISO,startAt:r.start_at||null,endAt:r.plan_return_at||null,rate:r.daily_rate,rateFirst:eqFirst(e),rateNext:eqNext(e),days:plannedDays(r),total:r.total_price!=null?r.total_price:priceDays(eqFirst(e),eqNext(e),plannedDays(r)),deposit:r.deposit}
@@ -921,6 +921,7 @@ async function scanPassport(file){
     set("c-pcode",f.subdivision);
     set("c-pwho",f.issued_by);
     const bd=ruDateToISO(f.birth_date);if(bd)set("c-bdate",bd);
+    set("c-bplace",f.birth_place);
     const idt=ruDateToISO(f.issue_date);if(idt)set("c-pissue",idt);
     notify("Готово — проверь поля и сохрани");
   }catch(e){notify("OCR: "+(e.message||"ошибка"),true);}
@@ -1375,6 +1376,7 @@ function clFields(c){return `
     <label class="btn ghost" style="display:block;text-align:center;margin-bottom:12px">📷 Заполнить с фото паспорта<input type="file" accept="image/*" capture="environment" data-ocrinput="1" style="display:none"></label>
     <div class="fld"><label>ФИО полностью</label><input id="c-name" value="${esc(c.full_name||'')}" placeholder="Фамилия Имя Отчество"></div>
     <div class="two"><div class="fld"><label>Телефон</label><input id="c-phone" data-phone="1" inputmode="tel" value="${esc(c.phone||'')}" placeholder="+7 (___) ___-__-__"></div><div class="fld"><label>Дата рождения</label><input type="date" id="c-bdate" value="${esc(c.birth_date||'')}"></div></div>
+    <div class="fld"><label>Место рождения</label><input id="c-bplace" value="${esc(c.birth_place||'')}" placeholder="гор. Казань"></div>
     <div id="c-dup"></div>
     <div class="fld"><label>Откуда клиент</label><select id="c-source">${["","Авито","ВК","Юла","Сарафан","Повторный","Другое"].map(o=>`<option value="${o}"${(c.source||"")===o?" selected":""}>${o||"— не указан —"}</option>`).join("")}</select></div>
     <div class="two"><div class="fld"><label>Паспорт: серия</label><input id="c-pser" value="${esc(c.passport_series||'')}" placeholder="1234" inputmode="numeric"></div><div class="fld"><label>номер</label><input id="c-pnum" value="${esc(c.passport_number||'')}" placeholder="567890" inputmode="numeric"></div></div>
@@ -1384,7 +1386,7 @@ function clFields(c){return `
       <label class="btn ghost sm" style="display:block;text-align:center;margin-top:6px">📷 Заполнить регистрацию с паспорта<input type="file" accept="image/*" capture="environment" data-reginput="1" style="display:none"></label></div>
     <div class="fld"><label>Заметка / разбор переписки</label><textarea id="c-note" rows="3" style="width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:#FBFBFC;font-family:inherit;font-size:15px;resize:vertical">${esc(c.note||'')}</textarea></div>`;
 }
-function clPayload(){return {full_name:capName(val("c-name"))||orNull(val("c-phone"))||"Без имени",phone:orNull(val("c-phone")),birth_date:orNull(val("c-bdate")),
+function clPayload(){return {full_name:capName(val("c-name"))||orNull(val("c-phone"))||"Без имени",phone:orNull(val("c-phone")),birth_date:orNull(val("c-bdate")),birth_place:orNull(val("c-bplace")),
   passport_series:orNull(val("c-pser")),passport_number:orNull(val("c-pnum")),passport_code:orNull(val("c-pcode")),
   passport_issued_by:orNull(val("c-pwho")),passport_issue_date:orNull(val("c-pissue")),address:orNull(val("c-addr")),source:orNull(val("c-source")),note:orNull(el("c-note")?el("c-note").value:"")};}
 function dupWatch(exceptId){
