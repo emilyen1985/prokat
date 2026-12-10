@@ -116,11 +116,12 @@ input,select{font-family:inherit;font-size:15px}
 .gcal-name{display:flex;align-items:center;font-weight:600;font-size:13px;padding-right:12px;cursor:pointer;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-top:1px solid var(--line)}
 .gcal-name:hover{color:var(--blue)}
 .gcal-days{flex:1;display:grid;gap:0}
-.gday{text-align:center;font-size:11px;color:var(--muted);padding-bottom:3px}
+.gday{text-align:center;font-size:12.5px;color:var(--muted);padding-bottom:5px}
 .gday.tod{color:var(--amber);font-weight:700}.gday.we{color:#9aa0a6}
-.gcal-row{min-height:54px}
+.cal-wide{width:min(1600px,calc(100vw - 32px));margin-left:50%;transform:translateX(-50%)}
+.gcal-row{min-height:66px}
 .gcal-track{flex:1;display:grid;gap:0;position:relative;align-items:center;border-top:1px solid var(--line);background-image:repeating-linear-gradient(to right,#C7CCD4 0 1px,transparent 1px var(--colw,calc(100%/31)))}
-.gbar{height:34px;margin:0 1px;border-radius:8px;display:flex;align-items:center;padding:0 10px;color:#fff;font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.12);min-width:0}
+.gbar{height:44px;margin:0 1px;border-radius:9px;display:flex;align-items:center;padding:0 12px;color:#fff;font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.14);min-width:0}
 .gbar.ac{background:var(--blue)}.gbar.bk{background:var(--amber)}.gbar.ov{background:var(--red)}.gbar.dn{background:var(--grey)}.gbar.sv{background:#64748b}
 .gtodayline{position:absolute;top:0;bottom:0;width:2px;background:var(--amber);opacity:.65;pointer-events:none;border-radius:2px}
 .gday.prev{color:var(--faint)}
@@ -726,7 +727,7 @@ function vCal(){
       <span><span class="cdot cd-serv"></span> сервис</span>
     </div></div>`;
   const body=shown.length?(calEq==="all"?calTimeline(units):shown.map(monthGrid).join("")):`<div class="empty">Нет оборудования.</div>`;
-  return head+body;
+  return `<div class="cal-wide">${head+body}</div>`;
 }
 function mCalDay(key){
   const [eqId,dISO]=key.split("|");const e=getEq(eqId);
