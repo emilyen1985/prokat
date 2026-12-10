@@ -111,7 +111,7 @@ input,select{font-family:inherit;font-size:15px}
 .cpchip.cpdone{background:var(--amber);color:#fff;border-color:var(--amber)}
 .gcal{overflow-x:auto}
 .gcal-head,.gcal-row{display:flex;align-items:stretch;min-width:860px}
-.gcal-name-sp,.gcal-name{width:210px;min-width:210px;flex:none}
+.gcal-name-sp,.gcal-name{width:var(--namew,210px);min-width:var(--namew,210px);flex:none}
 .gcal-head{margin-bottom:4px}
 .gcal-name{display:flex;align-items:center;font-weight:600;font-size:13px;padding-right:12px;cursor:pointer;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-top:1px solid var(--line)}
 .gcal-name:hover{color:var(--blue)}
@@ -481,6 +481,7 @@ function bookingsSection(){
 /* ==== рендер ==== */
 let tab="dash",histMode=false,periodKind="month",rentMode="active";
 let calY=today.getFullYear(),calM=today.getMonth(),calEq="all";
+let calNameW=(()=>{try{return Math.min(460,Math.max(120,+localStorage.getItem("calNameW")||210))}catch(e){return 210}})();
 const TABS=[["dash","Дашборд"],["rent","Прокат"],["cal","Календарь"],["eq","Оборудование"],["cl","Клиенты"],["roi","Окупаемость"],["plan","Планы"],["exp","Расходы"]];
 function render(){
   el("nav").innerHTML=TABS.map(t=>`<button data-tab="${t[0]}" class="${tab===t[0]?'on':''}">${t[1]}</button>`).join("");
@@ -624,8 +625,8 @@ function calTimeline(units){
     return `<div class="gcal-row"><div class="gcal-name" data-caleqpick="${e.id}" title="${esc(e.name)}">${esc(e.name)}</div><div class="gcal-track" style="grid-template-columns:repeat(${cols},1fr);--colw:calc(100%/${cols})">${pband}${bars}${mdiv}${tl}</div></div>`;
   }).join("");
   return `<div class="section" style="padding:14px">
-    <div class="gcal">
-      <div class="gcal-head"><div class="gcal-name-sp"></div><div class="gcal-days" style="grid-template-columns:repeat(${cols},1fr)">${headDays}</div></div>
+    <div class="gcal" style="--namew:${calNameW}px">
+      <div class="gcal-head"><div class="gcal-name-sp" style="display:flex;align-items:flex-end;gap:4px;padding-bottom:3px"><button class="btn icon" data-calnamew="-1" title="Уже" style="padding:1px 8px;font-size:15px;line-height:1">−</button><button class="btn icon" data-calnamew="1" title="Шире" style="padding:1px 8px;font-size:15px;line-height:1">+</button></div><div class="gcal-days" style="grid-template-columns:repeat(${cols},1fr)">${headDays}</div></div>
       ${rows}
     </div>
     <div style="font-size:12px;color:var(--faint);margin-top:10px">Серым слева — последние дни прошлого месяца. Полоса — аренда или бронь с именем клиента. Нажми на полосу — детали; на название единицы — подробный месяц.</div>
@@ -1706,7 +1707,7 @@ async function saveInsights(id){
 
 /* ==== события ==== */
 document.addEventListener("click",e=>{
-  const b=e.target.closest("[data-tab],[data-new],[data-return],[data-doc],[data-docmode],[data-delr],[data-hist],[data-period],[data-addeq],[data-editeq],[data-saveeqedit],[data-retireeq],[data-deleq],[data-blank],[data-addcl],[data-editcl],[data-savecledit],[data-delcl],[data-addexp],[data-editexp],[data-saveexp],[data-saveexpedit],[data-delexp],[data-photos],[data-delphoto],[data-backup],[data-savenew],[data-savereturn],[data-saveeq],[data-savecl],[data-extend],[data-saveext],[data-extquick],[data-editno],[data-saveno],[data-fixdone],[data-savefix],[data-reopen],[data-service],[data-saveservice],[data-delservice],[data-remindcl],[data-newrent],[data-opencl],[data-checkcl],[data-rentmode],[data-activate],[data-calnav],[data-calday],[data-caleqpick],[data-freedates],[data-chatins],[data-runins],[data-saveins],[data-addlost],[data-savelost],[data-editlost],[data-dellost],[data-logbusy],[data-remind-copy],[data-remind-sign],[data-expview],[data-expgroup],[data-scans],[data-delscan],[data-addsub],[data-editsub],[data-savesub],[data-savesubedit],[data-delsub],[data-addplan],[data-editplan],[data-saveplan],[data-saveplanedit],[data-delplan],[data-planfor],[data-addgoal],[data-editgoal],[data-savegoal],[data-savegoaledit],[data-delgoal],[data-close]");
+  const b=e.target.closest("[data-tab],[data-new],[data-return],[data-doc],[data-docmode],[data-delr],[data-hist],[data-period],[data-addeq],[data-editeq],[data-saveeqedit],[data-retireeq],[data-deleq],[data-blank],[data-addcl],[data-editcl],[data-savecledit],[data-delcl],[data-addexp],[data-editexp],[data-saveexp],[data-saveexpedit],[data-delexp],[data-photos],[data-delphoto],[data-backup],[data-savenew],[data-savereturn],[data-saveeq],[data-savecl],[data-extend],[data-saveext],[data-extquick],[data-editno],[data-saveno],[data-fixdone],[data-savefix],[data-reopen],[data-service],[data-saveservice],[data-delservice],[data-remindcl],[data-newrent],[data-opencl],[data-checkcl],[data-rentmode],[data-activate],[data-calnav],[data-calday],[data-caleqpick],[data-calnamew],[data-freedates],[data-chatins],[data-runins],[data-saveins],[data-addlost],[data-savelost],[data-editlost],[data-dellost],[data-logbusy],[data-remind-copy],[data-remind-sign],[data-expview],[data-expgroup],[data-scans],[data-delscan],[data-addsub],[data-editsub],[data-savesub],[data-savesubedit],[data-delsub],[data-addplan],[data-editplan],[data-saveplan],[data-saveplanedit],[data-delplan],[data-planfor],[data-addgoal],[data-editgoal],[data-savegoal],[data-savegoaledit],[data-delgoal],[data-close]");
   if(!b)return;const D=b.dataset;
   if(D.tab){tab=D.tab;if(tab!=="rent")histMode=false;render();}
   else if(D.new!=null)mNew();
@@ -1720,6 +1721,7 @@ document.addEventListener("click",e=>{
   else if(D.calnav)calNav(+D.calnav);
   else if(D.calday)mCalDay(D.calday);
   else if(D.caleqpick){calEq=D.caleqpick;render();}
+  else if(D.calnamew){calNameW=Math.min(460,Math.max(120,calNameW+(+D.calnamew)*30));try{localStorage.setItem("calNameW",calNameW);}catch(e){}render();}
   else if(D.freedates)mFreeDates();
   else if(D.chatins)mChatInsights(D.chatins);
   else if(D.runins)runInsights(D.runins,b);
