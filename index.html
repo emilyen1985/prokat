@@ -917,6 +917,31 @@ async function delSub(id){if(!confirm("Удалить подписку?"))return
 /* ==== планы и бюджет ==== */
 const PLANKIND={service:"Обслуживание / ТО",purchase:"Покупка техники",writeoff:"Списание / продажа",other:"Прочее"};
 const PLANCOL={service:["#B45309","#FEF3C7"],purchase:["#15803D","#DCFCE7"],writeoff:["#DC2626","#FEE2E2"],other:["#334155","#E2E8F0"]};
+const SERVICE_EVERY_RENTALS=15, SERVICE_EVERY_MONTHS=2;
+function lastServiceDate(e){
+  const svc=(state.service||[]).filter(v=>v.equipment_id===e.id&&v.end_date).map(v=>v.end_date).sort();
+  if(svc.length)return svc[svc.length-1];
+  return e.created_at?iso(new Date(e.created_at)):iso(today);
+}
+function serviceStatus(e){
+  const last=lastServiceDate(e);
+  const since=state.rentals.filter(r=>r.equipment_id===e.id&&r.status==="done"&&rActualEnd(r)&&iso(rActualEnd(r))>last).length;
+  const mo=Math.max(0,(Date.now()-parseLocalDay(last).getTime())/(30.44*DAY));
+  const due=since>=SERVICE_EVERY_RENTALS||mo>=SERVICE_EVERY_MONTHS;
+  const pct=Math.min(100,Math.round(Math.max(since/SERVICE_EVERY_RENTALS,mo/SERVICE_EVERY_MONTHS)*100));
+  return {last,since,mo:Math.floor(mo),due,pct};
+}
+function serviceHints(){
+  const eqs=state.equipment.filter(e=>e.status!=="retired");
+  if(!eqs.length)return "";
+  const rows=eqs.map(e=>{const st=serviceStatus(e);
+    const bar=`<div class="bar" style="margin:7px 0 3px"><i style="width:${st.pct}%;background:${st.due?'#DC2626':'var(--green)'}"></i></div>`;
+    const act=st.due?`<button class="btn amber sm" data-planfor="${e.id}">Запланировать ТО</button>`:`<span class="s" style="color:var(--faint)">запас есть</span>`;
+    return `<div style="padding:11px 16px;border-bottom:1px solid var(--line2)"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div class="t">${esc(e.name)}${st.due?' <span class="exp-pill" style="background:#FEE2E2;color:#DC2626">пора ТО</span>':''}</div>${act}</div>${bar}<div class="s" style="color:var(--muted)">${st.since} прокатов · ${st.mo} мес с последнего ТО</div></div>`;
+  }).join("");
+  return `<div class="section"><div class="shead"><h2>🔧 Обслуживание</h2></div><div>${rows}</div>
+    <div style="padding:2px 16px 12px"><div class="s" style="color:var(--faint)">Подсказка: лёгкая чистка (пыль, продувка, протирка) каждые ${SERVICE_EVERY_RENTALS} аренд или раз в ${SERVICE_EVERY_MONTHS} мес. Глубокое ТО (термоинтерфейс) — раз в год или по симптомам: шум вентилятора, нагрев, вылеты.</div></div></div>`;
+}
 function avgMonthlyIncome(){
   const rev=state.rentals.filter(r=>r.status==="done"&&r.final_charge!=null).reduce((s,r)=>s+N(r.final_charge),0);
   if(!rev)return 0;
@@ -954,6 +979,7 @@ function vPlan(){
   }).join("")||`<div class="empty">Планов пока нет. Добавь обслуживание, покупку или списание.</div>`;
   return `<div class="section"><div class="shead"><h2>Бюджет-прогноз</h2></div><div style="padding:6px 16px 14px">${fc}
       <div class="s" style="color:var(--faint);margin-top:8px">Прогноз: средний доход от прокатов × месяцы минус запланированные расходы. Это оценка, а не гарантия.</div></div></div>
+    ${serviceHints()}
     <div class="section"><div class="shead"><h2>Цели</h2><div class="sp"></div><button class="btn amber sm" data-addgoal="1">+ Цель</button></div><div class="sbody">${goals}</div></div>
     <div class="section"><div class="shead"><h2>Стратегический план</h2><div class="sp"></div><button class="btn amber sm" data-addplan="1">+ План</button></div><div class="sbody">${planRows}</div></div>
     <div class="note plain" style="max-width:none">Планируй заранее: обслуживание, покупку новой консоли, списание/продажу старой. Ближайшие и просроченные планы подсвечиваются.</div>`;
@@ -966,7 +992,7 @@ function planFields(p){return `
     <div class="fld"><label style="display:flex;align-items:center;gap:8px;font-weight:400"><input type="checkbox" id="p-done" ${p.status==='done'?'checked':''}> Уже выполнено</label></div>
     <div class="fld"><label>Заметка</label><input id="p-note" value="${esc(p.note||'')}" placeholder="детали"></div>`;}
 function planPayload(){return {title:(val("p-title")||"План").trim(),kind:el("p-kind").value,planned_on:val("p-date")||null,amount:N(val("p-amount"))||0,is_income:el("p-income").checked,status:el("p-done").checked?"done":"planned",note:orNull(val("p-note"))};}
-function mAddPlan(){openM(`<h3>Новый план</h3>${planFields({})}<div class="macts"><button class="btn ghost" data-close>Отмена</button><button class="btn amber" data-saveplan>Добавить</button></div>`);}
+function mAddPlan(preset){openM(`<h3>Новый план</h3>${planFields(preset||{})}<div class="macts"><button class="btn ghost" data-close>Отмена</button><button class="btn amber" data-saveplan>Добавить</button></div>`);}
 function mEditPlan(id){const p=state.plans.find(z=>z.id===id);if(!p)return;openM(`<h3>План</h3>${planFields(p)}<div class="macts"><button class="btn ghost" data-close>Отмена</button><button class="btn amber" data-saveplanedit="${id}">Сохранить</button></div><div class="mdiv"></div><div class="macts"><button class="btn danger" data-delplan="${id}">Удалить</button></div>`);}
 async function savePlan(btn){if(!(val("p-title")||"").trim()){notify("Введите название",true);return;}btn.disabled=true;try{const {error}=await sb.from("plans").insert([planPayload()]);if(error)throw error;closeM();await loadAll();render();notify("План добавлен");}catch(e){notify("Не сохранилось: "+e.message,true);btn.disabled=false;}}
 async function savePlanEdit(id,btn){btn.disabled=true;try{const {error}=await sb.from("plans").update(planPayload()).eq("id",id);if(error)throw error;closeM();await loadAll();render();notify("Сохранено");}catch(e){notify("Не сохранилось: "+e.message,true);btn.disabled=false;}}
@@ -1665,7 +1691,7 @@ async function saveInsights(id){
 
 /* ==== события ==== */
 document.addEventListener("click",e=>{
-  const b=e.target.closest("[data-tab],[data-new],[data-return],[data-doc],[data-docmode],[data-delr],[data-hist],[data-period],[data-addeq],[data-editeq],[data-saveeqedit],[data-retireeq],[data-deleq],[data-blank],[data-addcl],[data-editcl],[data-savecledit],[data-delcl],[data-addexp],[data-editexp],[data-saveexp],[data-saveexpedit],[data-delexp],[data-photos],[data-delphoto],[data-backup],[data-savenew],[data-savereturn],[data-saveeq],[data-savecl],[data-extend],[data-saveext],[data-extquick],[data-editno],[data-saveno],[data-fixdone],[data-savefix],[data-reopen],[data-service],[data-saveservice],[data-delservice],[data-remindcl],[data-newrent],[data-opencl],[data-checkcl],[data-rentmode],[data-activate],[data-calnav],[data-calday],[data-caleqpick],[data-freedates],[data-chatins],[data-runins],[data-saveins],[data-addlost],[data-savelost],[data-editlost],[data-dellost],[data-logbusy],[data-remind-copy],[data-remind-sign],[data-expview],[data-expgroup],[data-scans],[data-delscan],[data-addsub],[data-editsub],[data-savesub],[data-savesubedit],[data-delsub],[data-addplan],[data-editplan],[data-saveplan],[data-saveplanedit],[data-delplan],[data-addgoal],[data-editgoal],[data-savegoal],[data-savegoaledit],[data-delgoal],[data-close]");
+  const b=e.target.closest("[data-tab],[data-new],[data-return],[data-doc],[data-docmode],[data-delr],[data-hist],[data-period],[data-addeq],[data-editeq],[data-saveeqedit],[data-retireeq],[data-deleq],[data-blank],[data-addcl],[data-editcl],[data-savecledit],[data-delcl],[data-addexp],[data-editexp],[data-saveexp],[data-saveexpedit],[data-delexp],[data-photos],[data-delphoto],[data-backup],[data-savenew],[data-savereturn],[data-saveeq],[data-savecl],[data-extend],[data-saveext],[data-extquick],[data-editno],[data-saveno],[data-fixdone],[data-savefix],[data-reopen],[data-service],[data-saveservice],[data-delservice],[data-remindcl],[data-newrent],[data-opencl],[data-checkcl],[data-rentmode],[data-activate],[data-calnav],[data-calday],[data-caleqpick],[data-freedates],[data-chatins],[data-runins],[data-saveins],[data-addlost],[data-savelost],[data-editlost],[data-dellost],[data-logbusy],[data-remind-copy],[data-remind-sign],[data-expview],[data-expgroup],[data-scans],[data-delscan],[data-addsub],[data-editsub],[data-savesub],[data-savesubedit],[data-delsub],[data-addplan],[data-editplan],[data-saveplan],[data-saveplanedit],[data-delplan],[data-planfor],[data-addgoal],[data-editgoal],[data-savegoal],[data-savegoaledit],[data-delgoal],[data-close]");
   if(!b)return;const D=b.dataset;
   if(D.tab){tab=D.tab;if(tab!=="rent")histMode=false;render();}
   else if(D.new!=null)mNew();
@@ -1701,6 +1727,7 @@ document.addEventListener("click",e=>{
   else if(D.delcl)delCl(D.delcl);
   else if(D.expview){expView=D.expview;render();}
   else if(D.expgroup){if(expOpen.has(D.expgroup))expOpen.delete(D.expgroup);else expOpen.add(D.expgroup);render();}
+  else if(D.planfor){const e=getEq(D.planfor);mAddPlan({title:"Чистка / ТО — "+(e?e.name:""),kind:"service",planned_on:iso(today),amount:1500});}
   else if(D.addplan!=null)mAddPlan();
   else if(D.editplan)mEditPlan(D.editplan);
   else if(D.saveplan!=null)savePlan(b);
