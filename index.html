@@ -481,6 +481,7 @@ function vDash(){
     ${kpi("Просрочки",t.overdue,"var(--red)",t.overdue>0)}
     ${kpi("Должны тебе",rub(t.debt))}
     ${kpi("Залогов на руках",rub(deposits))}</div>
+  ${subReminders()}
   ${remindersSection()}
   <div class="section"><div class="shead"><h2>Сегодня и текущие</h2><div class="sp"></div><button class="btn amber sm" data-new="1">+ Прокат / бронь</button></div>
     <div class="sbody">${rows}</div></div>
@@ -864,6 +865,18 @@ function subsBlock(){
   }).join("")||`<div class="empty">Подписок пока нет. Добавь PS Plus, чтобы не пропустить продление.</div>`;
   return `<div class="section"><div class="shead"><h2>Подписки и продления</h2><div class="sp"></div><button class="btn amber sm" data-addsub="1">+ Подписка</button></div><div class="sbody">${rows}</div>
     <div class="note plain" style="max-width:none">Дата активации + срок → программа посчитает, когда продлевать, и подсветит, когда останется ≤30 дней.</div></div>`;
+}
+function subReminders(){
+  const soon=(state.subs||[]).map(s=>({s,dl:subDaysLeft(s)})).filter(x=>x.dl!=null&&x.dl<=30).sort((a,b)=>a.dl-b.dl);
+  if(!soon.length)return "";
+  const rows=soon.map(({s,dl})=>{
+    const exp=subExpiry(s);
+    const cls=dl<0?"p-over":(dl<=7?"p-warn":"p-rent");
+    const txt=dl<0?`просрочена ${-dl} дн — продли`:(dl===0?"истекает сегодня!":`продлить через ${dl} дн`);
+    return `<div class="row clk" data-editsub="${s.id}"><div class="main"><div class="t">🔔 ${esc(s.name)}</div><div class="s">действует до ${fmtDate(iso(exp))}${s.note?" · "+esc(s.note):""}</div></div><div class="r"><span class="pill ${cls}">${txt}</span></div></div>`;
+  }).join("");
+  return `<div class="section" style="border:2px solid var(--amber)"><div class="shead"><h2>⚠ Продление подписок</h2></div><div class="sbody">${rows}</div>
+    <div style="padding:0 16px 12px"><div class="note plain">Не забудь продлить до конца срока — иначе на приставке пропадут игры и онлайн. Напоминание усиливается за 30, 7 дней и в день окончания.</div></div></div>`;
 }
 function subFields(s){return `
     <div class="fld"><label>Название</label><input id="s-name" value="${esc(s.name||'')}" placeholder="напр. PS Plus Deluxe"></div>
