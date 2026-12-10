@@ -145,6 +145,8 @@ input,select{font-family:inherit;font-size:15px}
 .exp-sh .ech{font-size:9px;color:var(--muted);width:9px;display:inline-block;transition:transform .15s}
 .exp-sh.op .ech{transform:rotate(90deg)}
 .exp-items .exp-row{padding-left:26px}
+.chk{display:flex;align-items:center;gap:9px;font-size:13.5px;color:var(--ink);cursor:pointer;margin:2px 0 12px;font-weight:400}
+.chk input[type="checkbox"]{width:18px;height:18px;flex:none;margin:0}
 .seg{display:flex;gap:2px;background:var(--line2);padding:2px;border-radius:9px}
 .seg button{padding:6px 12px;border-radius:7px;font-size:13px;font-weight:500;color:var(--muted)}
 .seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
@@ -931,6 +933,12 @@ function serviceStatus(e){
   const pct=Math.min(100,Math.round(Math.max(since/SERVICE_EVERY_RENTALS,mo/SERVICE_EVERY_MONTHS)*100));
   return {last,since,mo:Math.floor(mo),due,pct};
 }
+function servicePreset(e){
+  const s=((e&&e.name||"")+" "+(e&&e.category||"")).toLowerCase();
+  if(/сноуборд|лыж|snowboard|ski|борд/.test(s))return {title:"Заточка канта + парафин — "+(e?e.name:""),amount:1500};
+  if(/playstation|ps5|ps 5|приставк|консол|xbox/.test(s))return {title:"Чистка / ТО — "+(e?e.name:""),amount:1500};
+  return {title:"Обслуживание — "+(e?e.name:""),amount:1000};
+}
 function serviceHints(){
   const eqs=state.equipment.filter(e=>e.status!=="retired");
   if(!eqs.length)return "";
@@ -988,8 +996,8 @@ function planFields(p){return `
     <div class="fld"><label>Что планируешь</label><input id="p-title" value="${esc(p.title||'')}" placeholder="напр. Чистка PS5 №1 / Покупка 3-й консоли"></div>
     <div class="fld"><label>Тип</label><select id="p-kind">${Object.entries(PLANKIND).map(([k,v])=>`<option value="${k}" ${p.kind===k?'selected':''}>${v}</option>`).join("")}</select></div>
     <div class="two"><div class="fld"><label>Дата (план)</label><input type="date" id="p-date" value="${esc(p.planned_on||'')}"></div><div class="fld"><label>Сумма, ₽</label><input type="number" id="p-amount" value="${p.amount?p.amount:''}"></div></div>
-    <div class="fld"><label style="display:flex;align-items:center;gap:8px;font-weight:400"><input type="checkbox" id="p-income" ${p.is_income?'checked':''}> Это доход (продажа), а не расход</label></div>
-    <div class="fld"><label style="display:flex;align-items:center;gap:8px;font-weight:400"><input type="checkbox" id="p-done" ${p.status==='done'?'checked':''}> Уже выполнено</label></div>
+    <label class="chk"><input type="checkbox" id="p-income" ${p.is_income?'checked':''}><span>Это доход (продажа), а не расход</span></label>
+    <label class="chk"><input type="checkbox" id="p-done" ${p.status==='done'?'checked':''}><span>Уже выполнено</span></label>
     <div class="fld"><label>Заметка</label><input id="p-note" value="${esc(p.note||'')}" placeholder="детали"></div>`;}
 function planPayload(){return {title:(val("p-title")||"План").trim(),kind:el("p-kind").value,planned_on:val("p-date")||null,amount:N(val("p-amount"))||0,is_income:el("p-income").checked,status:el("p-done").checked?"done":"planned",note:orNull(val("p-note"))};}
 function mAddPlan(preset){openM(`<h3>Новый план</h3>${planFields(preset||{})}<div class="macts"><button class="btn ghost" data-close>Отмена</button><button class="btn amber" data-saveplan>Добавить</button></div>`);}
@@ -1727,7 +1735,7 @@ document.addEventListener("click",e=>{
   else if(D.delcl)delCl(D.delcl);
   else if(D.expview){expView=D.expview;render();}
   else if(D.expgroup){if(expOpen.has(D.expgroup))expOpen.delete(D.expgroup);else expOpen.add(D.expgroup);render();}
-  else if(D.planfor){const e=getEq(D.planfor);mAddPlan({title:"Чистка / ТО — "+(e?e.name:""),kind:"service",planned_on:iso(today),amount:1500});}
+  else if(D.planfor){const e=getEq(D.planfor);const pr=servicePreset(e);mAddPlan({title:pr.title,kind:"service",planned_on:iso(today),amount:pr.amount});}
   else if(D.addplan!=null)mAddPlan();
   else if(D.editplan)mEditPlan(D.editplan);
   else if(D.saveplan!=null)savePlan(b);
