@@ -929,8 +929,8 @@ function serviceStatus(e){
   const last=lastServiceDate(e);
   const since=state.rentals.filter(r=>r.equipment_id===e.id&&r.status==="done"&&rActualEnd(r)&&iso(rActualEnd(r))>last).length;
   const mo=Math.max(0,(Date.now()-parseLocalDay(last).getTime())/(30.44*DAY));
-  const due=since>=SERVICE_EVERY_RENTALS||mo>=SERVICE_EVERY_MONTHS;
-  const pct=Math.min(100,Math.round(Math.max(since/SERVICE_EVERY_RENTALS,mo/SERVICE_EVERY_MONTHS)*100));
+  const due=since>=SERVICE_EVERY_RENTALS||(since>=1&&mo>=SERVICE_EVERY_MONTHS);
+  const pct=since>0?Math.min(100,Math.round(Math.max(since/SERVICE_EVERY_RENTALS,mo/SERVICE_EVERY_MONTHS)*100)):0;
   return {last,since,mo:Math.floor(mo),due,pct};
 }
 function servicePreset(e){
@@ -942,10 +942,11 @@ function servicePreset(e){
 function serviceHints(){
   const eqs=state.equipment.filter(e=>e.status!=="retired");
   if(!eqs.length)return "";
-  const rows=eqs.map(e=>{const st=serviceStatus(e);
+  const rows=eqs.map(e=>{const st=serviceStatus(e),idle=st.since===0;
     const bar=`<div class="bar" style="margin:7px 0 3px"><i style="width:${st.pct}%;background:${st.due?'#DC2626':'var(--green)'}"></i></div>`;
-    const act=st.due?`<button class="btn amber sm" data-planfor="${e.id}">Запланировать ТО</button>`:`<span class="s" style="color:var(--faint)">запас есть</span>`;
-    return `<div style="padding:11px 16px;border-bottom:1px solid var(--line2)"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div class="t">${esc(e.name)}${st.due?' <span class="exp-pill" style="background:#FEE2E2;color:#DC2626">пора ТО</span>':''}</div>${act}</div>${bar}<div class="s" style="color:var(--muted)">${st.since} прокатов · ${st.mo} мес с последнего ТО</div></div>`;
+    const act=st.due?`<button class="btn amber sm" data-planfor="${e.id}">Запланировать ТО</button>`:`<span class="s" style="color:var(--faint)">${idle?'не в аренде':'запас есть'}</span>`;
+    const info=idle?'ещё не была в аренде — ТО не требуется':`${st.since} прокатов · ${st.mo} мес с последнего ТО`;
+    return `<div style="padding:11px 16px;border-bottom:1px solid var(--line2)"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div class="t">${esc(e.name)}${st.due?' <span class="exp-pill" style="background:#FEE2E2;color:#DC2626">пора ТО</span>':''}</div>${act}</div>${bar}<div class="s" style="color:var(--muted)">${info}</div></div>`;
   }).join("");
   return `<div class="section"><div class="shead"><h2>🔧 Обслуживание</h2></div><div>${rows}</div>
     <div style="padding:2px 16px 12px"><div class="s" style="color:var(--faint)">Подсказка: лёгкая чистка (пыль, продувка, протирка) каждые ${SERVICE_EVERY_RENTALS} аренд или раз в ${SERVICE_EVERY_MONTHS} мес. Глубокое ТО (термоинтерфейс) — раз в год или по симптомам: шум вентилятора, нагрев, вылеты.</div></div></div>`;
@@ -976,14 +977,17 @@ function vPlan(){
       <div class="bar" style="margin:8px 0 4px"><i style="width:${pct}%"></i></div>
       <div class="s" style="color:var(--muted)">осталось ${rub(rem)}${eta}</div></div>`;
   }).join("")||`<div class="empty">Целей пока нет. Напр. «3-я консоль — 110 000».</div>`;
-  const items=state.plans.slice().sort((a,b)=>{const x=a.planned_on||"9999-99",y=b.planned_on||"9999-99";return x<y?-1:x>y?1:0;});
+  const svcItems=(state.service||[]).filter(v=>v.end_date).map(v=>{const e=getEq(v.equipment_id);
+    return {id:"svc-"+v.id,_svc:true,title:(e?e.name:"Оборудование")+(v.reason?" — "+v.reason:" — обслуживание"),kind:"service",planned_on:v.end_date,amount:N(v.cost)||0,is_income:false,status:"done"};});
+  const items=[...state.plans,...svcItems].sort((a,b)=>{const x=a.planned_on||"9999-99",y=b.planned_on||"9999-99";return x<y?-1:x>y?1:0;});
   const tISO=iso(today),soonISO=iso(new Date(today.getTime()+30*DAY));
   const planRows=items.map(p=>{const col=PLANCOL[p.kind]||PLANCOL.other;let badge="";
-    if(p.status!=="done"&&p.planned_on){
+    if(!p._svc&&p.status!=="done"&&p.planned_on){
       if(p.planned_on<tISO)badge=` <span class="exp-pill" style="background:#FEE2E2;color:#DC2626">просрочен план</span>`;
       else if(p.planned_on<=soonISO)badge=` <span class="exp-pill" style="background:#FEF3C7;color:#B45309">скоро</span>`;}
+    if(p._svc)badge+=` <span class="exp-pill" style="background:#E2E8F0;color:#475569">из сервиса</span>`;
     const amt=p.amount?`<div class="ea" style="color:${p.is_income?'var(--green)':'var(--ink)'}">${p.is_income?'+':'−'}${rub(p.amount)}</div>`:`<div class="ea" style="color:var(--faint)">—</div>`;
-    return `<div class="exp-row" data-editplan="${p.id}"${p.status==="done"?' style="opacity:.55"':''}><div class="el"><div class="en">${esc(p.title)}${p.status==="done"?' ✓':''}</div><div class="em"><span class="exp-pill" style="background:${col[1]};color:${col[0]}">${PLANKIND[p.kind]}</span><span>${p.planned_on?fmtDate(p.planned_on):"без даты"}</span>${badge}</div></div>${amt}</div>`;
+    return `<div class="exp-row"${p._svc?'':` data-editplan="${p.id}"`}${p.status==="done"?' style="opacity:.6"':''}><div class="el"><div class="en">${esc(p.title)}${p.status==="done"?' ✓':''}</div><div class="em"><span class="exp-pill" style="background:${col[1]};color:${col[0]}">${PLANKIND[p.kind]}</span><span>${p.planned_on?fmtDate(p.planned_on):"без даты"}</span>${badge}</div></div>${amt}</div>`;
   }).join("")||`<div class="empty">Планов пока нет. Добавь обслуживание, покупку или списание.</div>`;
   return `<div class="section"><div class="shead"><h2>Бюджет-прогноз</h2></div><div style="padding:6px 16px 14px">${fc}
       <div class="s" style="color:var(--faint);margin-top:8px">Прогноз: средний доход от прокатов × месяцы минус запланированные расходы. Это оценка, а не гарантия.</div></div></div>
