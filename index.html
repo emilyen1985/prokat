@@ -260,14 +260,14 @@ let toastT;
 function notify(msg,isErr){const t=el("toast");t.textContent=msg;t.className=(isErr?"err ":"")+"show";clearTimeout(toastT);toastT=setTimeout(()=>t.className="",3600);}
 
 /* ==== состояние ==== */
-let state={equipment:[],clients:[],rentals:[],expenses:[],photos:[],lost:[],service:[],subs:[]};
+let state={equipment:[],clients:[],rentals:[],expenses:[],photos:[],lost:[],service:[],subs:[],plans:[],goals:[]};
 const getEq=id=>state.equipment.find(x=>x.id===id);
 const getCl=id=>state.clients.find(x=>x.id===id);
 const phoneKey=s=>{const d=String(s||"").replace(/\D/g,"");return d.length>=10?d.slice(-10):d;};
 const findClientByPhone=(phone,exceptId)=>{const k=phoneKey(phone);if(k.length<10)return null;return state.clients.find(c=>c.id!==exceptId&&phoneKey(c.phone)===k)||null;};
 
 async function loadAll(_retry){
-  const [e,c,r,xp,ph,ls,sv,sub]=await Promise.all([
+  const [e,c,r,xp,ph,ls,sv,sub,pl,gl]=await Promise.all([
     sb.from("v_equipment_status").select("*").order("created_at",{ascending:true}),
     sb.from("clients").select("*").order("created_at",{ascending:false}),
     sb.from("rentals").select("*").order("created_at",{ascending:false}),
@@ -276,8 +276,10 @@ async function loadAll(_retry){
     sb.from("lost_requests").select("*").order("created_at",{ascending:false}),
     sb.from("service_blocks").select("*").order("start_date",{ascending:false}),
     sb.from("subscriptions").select("*").order("activated_on",{ascending:false}),
+    sb.from("plans").select("*").order("planned_on",{ascending:true}),
+    sb.from("goals").select("*").order("created_at",{ascending:true}),
   ]);
-  const err=e.error||c.error||r.error||xp.error||ph.error||(ls&&ls.error)||(sv&&sv.error)||(sub&&sub.error);
+  const err=e.error||c.error||r.error||xp.error||ph.error||(ls&&ls.error)||(sv&&sv.error)||(sub&&sub.error)||(pl&&pl.error)||(gl&&gl.error);
   if(err){
     if(!_retry&&/jwt|expired|token|401/i.test(err.message||"")){
       const {data,error}=await sb.auth.refreshSession();
@@ -294,6 +296,8 @@ async function loadAll(_retry){
   state.lost=((ls&&ls.data)||[]).map(o=>({...o,est_price:o.est_price==null?null:N(o.est_price)}));
   state.service=((sv&&sv.data)||[]).map(o=>({...o,cost:N(o.cost)}));
   state.subs=((sub&&sub.data)||[]).map(o=>({...o,cost:o.cost==null?null:N(o.cost),months:N(o.months)}));
+  state.plans=((pl&&pl.data)||[]).map(o=>({...o,amount:N(o.amount)}));
+  state.goals=((gl&&gl.data)||[]).map(o=>({...o,target:N(o.target),saved:N(o.saved)}));
 }
 
 /* ==== расчёты ==== */
@@ -474,10 +478,10 @@ function bookingsSection(){
 /* ==== рендер ==== */
 let tab="dash",histMode=false,periodKind="month",rentMode="active";
 let calY=today.getFullYear(),calM=today.getMonth(),calEq="all";
-const TABS=[["dash","Дашборд"],["rent","Прокат"],["cal","Календарь"],["eq","Оборудование"],["cl","Клиенты"],["roi","Окупаемость"],["lost","Спрос"],["exp","Расходы"]];
+const TABS=[["dash","Дашборд"],["rent","Прокат"],["cal","Календарь"],["eq","Оборудование"],["cl","Клиенты"],["roi","Окупаемость"],["plan","Планы"],["exp","Расходы"]];
 function render(){
   el("nav").innerHTML=TABS.map(t=>`<button data-tab="${t[0]}" class="${tab===t[0]?'on':''}">${t[1]}</button>`).join("");
-  el("view").innerHTML=({dash:vDash,rent:vRent,cal:vCal,eq:vEq,cl:vCl,roi:vRoi,lost:vLost,exp:vExp})[tab]();
+  el("view").innerHTML=({dash:vDash,rent:vRent,cal:vCal,eq:vEq,cl:vCl,roi:vRoi,plan:vPlan,exp:vExp})[tab]();
 }
 function vDash(){
   const t=totals();
@@ -910,6 +914,73 @@ async function saveSub(btn){if(!(val("s-name")||"").trim()){notify("Введит
 async function saveSubEdit(id,btn){btn.disabled=true;
   try{const {error}=await sb.from("subscriptions").update(subPayload()).eq("id",id);if(error)throw error;closeM();await loadAll();render();notify("Сохранено");}catch(e){notify("Не сохранилось: "+e.message,true);btn.disabled=false;}}
 async function delSub(id){if(!confirm("Удалить подписку?"))return;const {error}=await sb.from("subscriptions").delete().eq("id",id);if(error){notify("Ошибка: "+error.message,true);return;}closeM();await loadAll();render();notify("Удалено");}
+/* ==== планы и бюджет ==== */
+const PLANKIND={service:"Обслуживание / ТО",purchase:"Покупка техники",writeoff:"Списание / продажа",other:"Прочее"};
+const PLANCOL={service:["#B45309","#FEF3C7"],purchase:["#15803D","#DCFCE7"],writeoff:["#DC2626","#FEE2E2"],other:["#334155","#E2E8F0"]};
+function avgMonthlyIncome(){
+  const rev=state.rentals.filter(r=>r.status==="done"&&r.final_charge!=null).reduce((s,r)=>s+N(r.final_charge),0);
+  if(!rev)return 0;
+  const starts=state.rentals.map(r=>rStart(r)).filter(Boolean).map(d=>d.getTime());
+  if(!starts.length)return 0;
+  const months=Math.max(1,(Date.now()-Math.min(...starts))/(30.44*DAY));
+  return rev/months;
+}
+function vPlan(){
+  const avg=avgMonthlyIncome();
+  const plannedOutflow=m=>{const uISO=iso(new Date(today.getTime()+m*30.44*DAY));
+    return state.plans.filter(p=>p.status!=="done"&&p.planned_on&&p.planned_on<=uISO).reduce((s,p)=>s+(p.is_income?-p.amount:p.amount),0);};
+  const proj=m=>Math.round(avg*m-plannedOutflow(m));
+  const tile=(lab,v,sub)=>`<div style="flex:1;min-width:120px;background:var(--line2);border-radius:12px;padding:12px 14px"><div class="s" style="color:var(--muted)">${lab}</div><div style="font-size:18px;font-weight:800;margin-top:2px">${v}</div>${sub?`<div class="s" style="color:var(--faint);margin-top:2px">${sub}</div>`:""}</div>`;
+  const fc=avg>0
+    ? `<div style="display:flex;gap:10px;flex-wrap:wrap">${tile("Средний доход",rub(Math.round(avg))+"/мес","по закрытым прокатам")}${tile("Через 3 мес","≈ "+rub(proj(3)),"доход − планы")}${tile("Через 6 мес","≈ "+rub(proj(6)),"")}${tile("Через 12 мес","≈ "+rub(proj(12)),"")}</div>`
+    : `<div class="empty">Пока мало закрытых прокатов для прогноза — появится, когда накопится история.</div>`;
+  const goals=state.goals.map(g=>{
+    const pct=g.target>0?Math.min(100,Math.round(g.saved/g.target*100)):0;
+    const rem=Math.max(0,g.target-g.saved);
+    const eta=(avg>0&&rem>0)?` · ~${Math.ceil(rem/avg)} мес при текущем доходе`:(rem<=0?" · цель достигнута ✅":"");
+    return `<div class="row clk" data-editgoal="${g.id}" style="display:block;padding:12px 16px">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px"><div class="t">${esc(g.title)}</div><div style="font-weight:700;white-space:nowrap">${rub(g.saved)} / ${rub(g.target)}</div></div>
+      <div class="bar" style="margin:8px 0 4px"><i style="width:${pct}%"></i></div>
+      <div class="s" style="color:var(--muted)">осталось ${rub(rem)}${eta}</div></div>`;
+  }).join("")||`<div class="empty">Целей пока нет. Напр. «3-я консоль — 110 000».</div>`;
+  const items=state.plans.slice().sort((a,b)=>{const x=a.planned_on||"9999-99",y=b.planned_on||"9999-99";return x<y?-1:x>y?1:0;});
+  const tISO=iso(today),soonISO=iso(new Date(today.getTime()+30*DAY));
+  const planRows=items.map(p=>{const col=PLANCOL[p.kind]||PLANCOL.other;let badge="";
+    if(p.status!=="done"&&p.planned_on){
+      if(p.planned_on<tISO)badge=` <span class="exp-pill" style="background:#FEE2E2;color:#DC2626">просрочен план</span>`;
+      else if(p.planned_on<=soonISO)badge=` <span class="exp-pill" style="background:#FEF3C7;color:#B45309">скоро</span>`;}
+    const amt=p.amount?`<div class="ea" style="color:${p.is_income?'var(--green)':'var(--ink)'}">${p.is_income?'+':'−'}${rub(p.amount)}</div>`:`<div class="ea" style="color:var(--faint)">—</div>`;
+    return `<div class="exp-row" data-editplan="${p.id}"${p.status==="done"?' style="opacity:.55"':''}><div class="el"><div class="en">${esc(p.title)}${p.status==="done"?' ✓':''}</div><div class="em"><span class="exp-pill" style="background:${col[1]};color:${col[0]}">${PLANKIND[p.kind]}</span><span>${p.planned_on?fmtDate(p.planned_on):"без даты"}</span>${badge}</div></div>${amt}</div>`;
+  }).join("")||`<div class="empty">Планов пока нет. Добавь обслуживание, покупку или списание.</div>`;
+  return `<div class="section"><div class="shead"><h2>Бюджет-прогноз</h2></div><div style="padding:6px 16px 14px">${fc}
+      <div class="s" style="color:var(--faint);margin-top:8px">Прогноз: средний доход от прокатов × месяцы минус запланированные расходы. Это оценка, а не гарантия.</div></div></div>
+    <div class="section"><div class="shead"><h2>Цели</h2><div class="sp"></div><button class="btn amber sm" data-addgoal="1">+ Цель</button></div><div class="sbody">${goals}</div></div>
+    <div class="section"><div class="shead"><h2>Стратегический план</h2><div class="sp"></div><button class="btn amber sm" data-addplan="1">+ План</button></div><div class="sbody">${planRows}</div></div>
+    <div class="note plain" style="max-width:none">Планируй заранее: обслуживание, покупку новой консоли, списание/продажу старой. Ближайшие и просроченные планы подсвечиваются.</div>`;
+}
+function planFields(p){return `
+    <div class="fld"><label>Что планируешь</label><input id="p-title" value="${esc(p.title||'')}" placeholder="напр. Чистка PS5 №1 / Покупка 3-й консоли"></div>
+    <div class="fld"><label>Тип</label><select id="p-kind">${Object.entries(PLANKIND).map(([k,v])=>`<option value="${k}" ${p.kind===k?'selected':''}>${v}</option>`).join("")}</select></div>
+    <div class="two"><div class="fld"><label>Дата (план)</label><input type="date" id="p-date" value="${esc(p.planned_on||'')}"></div><div class="fld"><label>Сумма, ₽</label><input type="number" id="p-amount" value="${p.amount?p.amount:''}"></div></div>
+    <div class="fld"><label style="display:flex;align-items:center;gap:8px;font-weight:400"><input type="checkbox" id="p-income" ${p.is_income?'checked':''}> Это доход (продажа), а не расход</label></div>
+    <div class="fld"><label style="display:flex;align-items:center;gap:8px;font-weight:400"><input type="checkbox" id="p-done" ${p.status==='done'?'checked':''}> Уже выполнено</label></div>
+    <div class="fld"><label>Заметка</label><input id="p-note" value="${esc(p.note||'')}" placeholder="детали"></div>`;}
+function planPayload(){return {title:(val("p-title")||"План").trim(),kind:el("p-kind").value,planned_on:val("p-date")||null,amount:N(val("p-amount"))||0,is_income:el("p-income").checked,status:el("p-done").checked?"done":"planned",note:orNull(val("p-note"))};}
+function mAddPlan(){openM(`<h3>Новый план</h3>${planFields({})}<div class="macts"><button class="btn ghost" data-close>Отмена</button><button class="btn amber" data-saveplan>Добавить</button></div>`);}
+function mEditPlan(id){const p=state.plans.find(z=>z.id===id);if(!p)return;openM(`<h3>План</h3>${planFields(p)}<div class="macts"><button class="btn ghost" data-close>Отмена</button><button class="btn amber" data-saveplanedit="${id}">Сохранить</button></div><div class="mdiv"></div><div class="macts"><button class="btn danger" data-delplan="${id}">Удалить</button></div>`);}
+async function savePlan(btn){if(!(val("p-title")||"").trim()){notify("Введите название",true);return;}btn.disabled=true;try{const {error}=await sb.from("plans").insert([planPayload()]);if(error)throw error;closeM();await loadAll();render();notify("План добавлен");}catch(e){notify("Не сохранилось: "+e.message,true);btn.disabled=false;}}
+async function savePlanEdit(id,btn){btn.disabled=true;try{const {error}=await sb.from("plans").update(planPayload()).eq("id",id);if(error)throw error;closeM();await loadAll();render();notify("Сохранено");}catch(e){notify("Не сохранилось: "+e.message,true);btn.disabled=false;}}
+async function delPlan(id){if(!confirm("Удалить план?"))return;const {error}=await sb.from("plans").delete().eq("id",id);if(error){notify("Ошибка: "+error.message,true);return;}closeM();await loadAll();render();notify("Удалено");}
+function goalFields(g){return `
+    <div class="fld"><label>Цель</label><input id="g-title" value="${esc(g.title||'')}" placeholder="напр. 3-я консоль"></div>
+    <div class="two"><div class="fld"><label>Нужно, ₽</label><input type="number" id="g-target" value="${g.target!=null?g.target:''}"></div><div class="fld"><label>Уже отложено, ₽</label><input type="number" id="g-saved" value="${g.saved!=null?g.saved:0}"></div></div>
+    <div class="fld"><label>Заметка</label><input id="g-note" value="${esc(g.note||'')}" placeholder="детали"></div>`;}
+function goalPayload(){return {title:(val("g-title")||"Цель").trim(),target:N(val("g-target"))||0,saved:N(val("g-saved"))||0,note:orNull(val("g-note"))};}
+function mAddGoal(){openM(`<h3>Новая цель</h3>${goalFields({})}<div class="macts"><button class="btn ghost" data-close>Отмена</button><button class="btn amber" data-savegoal>Добавить</button></div>`);}
+function mEditGoal(id){const g=state.goals.find(z=>z.id===id);if(!g)return;openM(`<h3>Цель</h3>${goalFields(g)}<div class="macts"><button class="btn ghost" data-close>Отмена</button><button class="btn amber" data-savegoaledit="${id}">Сохранить</button></div><div class="mdiv"></div><div class="macts"><button class="btn danger" data-delgoal="${id}">Удалить</button></div>`);}
+async function saveGoal(btn){if(!(val("g-title")||"").trim()){notify("Введите цель",true);return;}btn.disabled=true;try{const {error}=await sb.from("goals").insert([goalPayload()]);if(error)throw error;closeM();await loadAll();render();notify("Цель добавлена");}catch(e){notify("Не сохранилось: "+e.message,true);btn.disabled=false;}}
+async function saveGoalEdit(id,btn){btn.disabled=true;try{const {error}=await sb.from("goals").update(goalPayload()).eq("id",id);if(error)throw error;closeM();await loadAll();render();notify("Сохранено");}catch(e){notify("Не сохранилось: "+e.message,true);btn.disabled=false;}}
+async function delGoal(id){if(!confirm("Удалить цель?"))return;const {error}=await sb.from("goals").delete().eq("id",id);if(error){notify("Ошибка: "+error.message,true);return;}closeM();await loadAll();render();notify("Удалено");}
 let expView="all";
 let expOpen=new Set();
 const EXPCOL={ad:["#1D4ED8","#DBEAFE"],repair:["#B45309","#FEF3C7"],purchase:["#15803D","#DCFCE7"],supplies:["#475569","#E2E8F0"],content:["#7C3AED","#EDE9FE"],other:["#334155","#E2E8F0"]};
@@ -1594,7 +1665,7 @@ async function saveInsights(id){
 
 /* ==== события ==== */
 document.addEventListener("click",e=>{
-  const b=e.target.closest("[data-tab],[data-new],[data-return],[data-doc],[data-docmode],[data-delr],[data-hist],[data-period],[data-addeq],[data-editeq],[data-saveeqedit],[data-retireeq],[data-deleq],[data-blank],[data-addcl],[data-editcl],[data-savecledit],[data-delcl],[data-addexp],[data-editexp],[data-saveexp],[data-saveexpedit],[data-delexp],[data-photos],[data-delphoto],[data-backup],[data-savenew],[data-savereturn],[data-saveeq],[data-savecl],[data-extend],[data-saveext],[data-extquick],[data-editno],[data-saveno],[data-fixdone],[data-savefix],[data-reopen],[data-service],[data-saveservice],[data-delservice],[data-remindcl],[data-newrent],[data-opencl],[data-checkcl],[data-rentmode],[data-activate],[data-calnav],[data-calday],[data-caleqpick],[data-freedates],[data-chatins],[data-runins],[data-saveins],[data-addlost],[data-savelost],[data-editlost],[data-dellost],[data-logbusy],[data-remind-copy],[data-remind-sign],[data-expview],[data-expgroup],[data-scans],[data-delscan],[data-addsub],[data-editsub],[data-savesub],[data-savesubedit],[data-delsub],[data-close]");
+  const b=e.target.closest("[data-tab],[data-new],[data-return],[data-doc],[data-docmode],[data-delr],[data-hist],[data-period],[data-addeq],[data-editeq],[data-saveeqedit],[data-retireeq],[data-deleq],[data-blank],[data-addcl],[data-editcl],[data-savecledit],[data-delcl],[data-addexp],[data-editexp],[data-saveexp],[data-saveexpedit],[data-delexp],[data-photos],[data-delphoto],[data-backup],[data-savenew],[data-savereturn],[data-saveeq],[data-savecl],[data-extend],[data-saveext],[data-extquick],[data-editno],[data-saveno],[data-fixdone],[data-savefix],[data-reopen],[data-service],[data-saveservice],[data-delservice],[data-remindcl],[data-newrent],[data-opencl],[data-checkcl],[data-rentmode],[data-activate],[data-calnav],[data-calday],[data-caleqpick],[data-freedates],[data-chatins],[data-runins],[data-saveins],[data-addlost],[data-savelost],[data-editlost],[data-dellost],[data-logbusy],[data-remind-copy],[data-remind-sign],[data-expview],[data-expgroup],[data-scans],[data-delscan],[data-addsub],[data-editsub],[data-savesub],[data-savesubedit],[data-delsub],[data-addplan],[data-editplan],[data-saveplan],[data-saveplanedit],[data-delplan],[data-addgoal],[data-editgoal],[data-savegoal],[data-savegoaledit],[data-delgoal],[data-close]");
   if(!b)return;const D=b.dataset;
   if(D.tab){tab=D.tab;if(tab!=="rent")histMode=false;render();}
   else if(D.new!=null)mNew();
@@ -1630,6 +1701,16 @@ document.addEventListener("click",e=>{
   else if(D.delcl)delCl(D.delcl);
   else if(D.expview){expView=D.expview;render();}
   else if(D.expgroup){if(expOpen.has(D.expgroup))expOpen.delete(D.expgroup);else expOpen.add(D.expgroup);render();}
+  else if(D.addplan!=null)mAddPlan();
+  else if(D.editplan)mEditPlan(D.editplan);
+  else if(D.saveplan!=null)savePlan(b);
+  else if(D.saveplanedit)savePlanEdit(D.saveplanedit,b);
+  else if(D.delplan)delPlan(D.delplan);
+  else if(D.addgoal!=null)mAddGoal();
+  else if(D.editgoal)mEditGoal(D.editgoal);
+  else if(D.savegoal!=null)saveGoal(b);
+  else if(D.savegoaledit)saveGoalEdit(D.savegoaledit,b);
+  else if(D.delgoal)delGoal(D.delgoal);
   else if(D.addsub!=null)mAddSub();
   else if(D.editsub)mEditSub(D.editsub);
   else if(D.savesub!=null)saveSub(b);
@@ -1729,7 +1810,7 @@ el("logout").addEventListener("click",async()=>{await sb.auth.signOut();location
 
 let backupBusy=false;
 function triggerDownload(blob,name){const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),8000);}
-function backupSnapshot(){return {exported_at:new Date().toISOString(),equipment:state.equipment,clients:state.clients,rentals:state.rentals,expenses:state.expenses,photos:state.photos,lost_requests:state.lost,service_blocks:state.service,subscriptions:state.subs};}
+function backupSnapshot(){return {exported_at:new Date().toISOString(),equipment:state.equipment,clients:state.clients,rentals:state.rentals,expenses:state.expenses,photos:state.photos,lost_requests:state.lost,service_blocks:state.service,subscriptions:state.subs,plans:state.plans,goals:state.goals};}
 function backupData(){
   triggerDownload(new Blob([JSON.stringify(backupSnapshot(),null,2)],{type:"application/json"}),"prokat-data-"+iso(today)+".json");
   notify("Данные сохранены ✓");
