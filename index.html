@@ -126,6 +126,19 @@ input,select{font-family:inherit;font-size:15px}
 .gday.prev{color:var(--faint)}
 .gmonthdiv{position:absolute;top:0;bottom:0;width:2px;background:#AEB4BE;pointer-events:none}
 .gprev{position:absolute;top:0;bottom:0;left:0;background:rgba(15,23,42,.05);pointer-events:none}
+.exp-row{display:flex;align-items:center;gap:10px;padding:9px 14px;border-bottom:1px solid var(--line2);cursor:pointer}
+.exp-row:active{background:var(--line2)}
+.exp-row .el{flex:1;min-width:0}
+.exp-row .en{font-size:13.5px;font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.exp-row .em{font-size:11.5px;color:var(--muted);margin-top:2px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.exp-row .ea{font-size:14.5px;font-weight:700;color:var(--ink);white-space:nowrap}
+.exp-pill{font-size:10px;font-weight:700;padding:1px 7px;border-radius:999px;white-space:nowrap}
+.exp-gh{display:flex;align-items:center;gap:9px;padding:11px 14px;cursor:pointer;background:var(--line2);border-top:1px solid var(--line)}
+.exp-gh .ec{flex:1;font-weight:700;font-size:13.5px;color:var(--ink)}
+.exp-gh .ecnt{font-size:11.5px;color:var(--muted);font-weight:400;margin-left:5px}
+.exp-gh .es{font-weight:700;font-size:13.5px;color:var(--ink)}
+.exp-gh .ech{font-size:10px;color:var(--muted);width:10px;transition:transform .15s}
+.exp-gh.op .ech{transform:rotate(90deg)}
 .seg{display:flex;gap:2px;background:var(--line2);padding:2px;border-radius:9px}
 .seg button{padding:6px 12px;border-radius:7px;font-size:13px;font-weight:500;color:var(--muted)}
 .seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
@@ -892,6 +905,8 @@ async function saveSubEdit(id,btn){btn.disabled=true;
   try{const {error}=await sb.from("subscriptions").update(subPayload()).eq("id",id);if(error)throw error;closeM();await loadAll();render();notify("Сохранено");}catch(e){notify("Не сохранилось: "+e.message,true);btn.disabled=false;}}
 async function delSub(id){if(!confirm("Удалить подписку?"))return;const {error}=await sb.from("subscriptions").delete().eq("id",id);if(error){notify("Ошибка: "+error.message,true);return;}closeM();await loadAll();render();notify("Удалено");}
 let expView="all";
+let expOpen=new Set();
+const EXPCOL={ad:["#1D4ED8","#DBEAFE"],repair:["#B45309","#FEF3C7"],purchase:["#15803D","#DCFCE7"],supplies:["#475569","#E2E8F0"],content:["#7C3AED","#EDE9FE"],other:["#334155","#E2E8F0"]};
 function expPeriodKey(dISO,mode){
   const y=dISO.slice(0,4),m=+dISO.slice(5,7);
   if(mode==="year")return {key:y,label:y+" год"};
@@ -901,8 +916,10 @@ function expPeriodKey(dISO,mode){
 function vExp(){
   const list=state.expenses.slice().sort((a,b)=>new Date(b.spent_on)-new Date(a.spent_on));
   const total=list.reduce((s,x)=>s+x.amount,0);
-  const rowHTML=x=>{const e=x.equipment_id?getEq(x.equipment_id):null;
-    return `<div class="row clk" data-editexp="${x.id}"><div class="main"><div class="t">${rub(x.amount)} · ${esc(EXPCAT[x.category]||x.category)}</div><div class="s">${fmtDate(x.spent_on)}${e?' · '+esc(e.name):''}${x.note?' · '+esc(x.note):''}</div></div><span class="chev">›</span></div>`;};
+  const rowHTML=x=>{const e=x.equipment_id?getEq(x.equipment_id):null;const c=EXPCOL[x.category]||EXPCOL.other;
+    const title=x.note||EXPCAT[x.category]||x.category;
+    const meta=[fmtDate(x.spent_on),e?esc(e.name):null].filter(Boolean).join(" · ");
+    return `<div class="exp-row" data-editexp="${x.id}"><div class="el"><div class="en">${esc(title)}</div><div class="em"><span class="exp-pill" style="background:${c[1]};color:${c[0]}">${esc(EXPCAT[x.category]||x.category)}</span>${meta?`<span>${meta}</span>`:""}</div></div><div class="ea">${rub(x.amount)}</div></div>`;};
   const tabs=[["all","Все"],["month","Месяц"],["quarter","Квартал"],["year","Год"],["eq","Оборудование"]];
   const seg=`<div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 2px">${tabs.map(([k,v])=>`<button class="btn ${expView===k?'amber':'ghost'} sm" data-expview="${k}">${v}</button>`).join("")}</div>`;
   let body;
@@ -913,16 +930,19 @@ function vExp(){
     list.forEach(x=>{let k,lbl;
       if(expView==="eq"){k=x.equipment_id||"__gen";lbl=x.equipment_id?((getEq(x.equipment_id)||{}).name||"Оборудование"):"Общие (без привязки)";}
       else{const g=expPeriodKey(x.spent_on,expView);k=g.key;lbl=g.label;}
-      if(!groups.has(k))groups.set(k,{label:lbl,sum:0,items:[]});const o=groups.get(k);o.sum+=x.amount;o.items.push(x);});
+      if(!groups.has(k))groups.set(k,{key:k,label:lbl,sum:0,items:[]});const o=groups.get(k);o.sum+=x.amount;o.items.push(x);});
     let arr=[...groups.values()];
     if(expView==="eq")arr.sort((a,b)=>b.sum-a.sum);
-    body=arr.map(g=>`<div style="display:flex;justify-content:space-between;align-items:baseline;font-weight:700;font-size:14.5px;padding:13px 2px 7px;border-bottom:2px solid var(--line);margin-top:4px"><span>${esc(g.label)}</span><span>${rub(g.sum)}</span></div>${g.items.map(rowHTML).join("")}`).join("")||`<div class="empty">Расходов пока нет.</div>`;
+    body=arr.map(g=>{const op=expOpen.has(g.key);
+      return `<div class="exp-gh${op?' op':''}" data-expgroup="${g.key}"><span class="ech">▶</span><span class="ec">${esc(g.label)}<span class="ecnt">${g.items.length} шт.</span></span><span class="es">${rub(g.sum)}</span></div>${op?g.items.map(rowHTML).join(""):""}`;
+    }).join("")||`<div class="empty">Расходов пока нет.</div>`;
   }
+  const hint=expView==="all"?"Заноси всё, на что тратишь. Жми на строку — редактировать.":"Жми на группу, чтобы развернуть. Суммы — итог по периоду/единице.";
   return `${subsBlock()}
     <div class="section"><div class="shead"><h2>Расходы · всего ${rub(total)}</h2><div class="sp"></div><button class="btn amber sm" data-addexp="1">+ Добавить</button></div>
     ${seg}
     <div class="sbody">${body}</div></div>
-    <div class="note plain" style="max-width:none">Заноси всё, на что тратишь: реклама, ремонт, закупка техники, расходники. Расходы за период вычитаются из выручки в «Прибыли» на дашборде.</div>`;
+    <div class="note plain" style="max-width:none">${hint}</div>`;
 }
 function expFields(x){return `
     <div class="two"><div class="fld"><label>Дата</label><input type="date" id="x-date" max="${iso(today)}" value="${esc(x.spent_on||iso(today))}"></div><div class="fld"><label>Сумма, ₽</label><input type="number" id="x-amount" value="${x.amount!=null?x.amount:''}"></div></div>
@@ -1554,7 +1574,7 @@ async function saveInsights(id){
 
 /* ==== события ==== */
 document.addEventListener("click",e=>{
-  const b=e.target.closest("[data-tab],[data-new],[data-return],[data-doc],[data-docmode],[data-delr],[data-hist],[data-period],[data-addeq],[data-editeq],[data-saveeqedit],[data-retireeq],[data-deleq],[data-blank],[data-addcl],[data-editcl],[data-savecledit],[data-delcl],[data-addexp],[data-editexp],[data-saveexp],[data-saveexpedit],[data-delexp],[data-photos],[data-delphoto],[data-backup],[data-savenew],[data-savereturn],[data-saveeq],[data-savecl],[data-extend],[data-saveext],[data-extquick],[data-editno],[data-saveno],[data-fixdone],[data-savefix],[data-reopen],[data-service],[data-saveservice],[data-delservice],[data-remindcl],[data-newrent],[data-opencl],[data-checkcl],[data-rentmode],[data-activate],[data-calnav],[data-calday],[data-caleqpick],[data-freedates],[data-chatins],[data-runins],[data-saveins],[data-addlost],[data-savelost],[data-editlost],[data-dellost],[data-logbusy],[data-remind-copy],[data-remind-sign],[data-expview],[data-scans],[data-delscan],[data-addsub],[data-editsub],[data-savesub],[data-savesubedit],[data-delsub],[data-close]");
+  const b=e.target.closest("[data-tab],[data-new],[data-return],[data-doc],[data-docmode],[data-delr],[data-hist],[data-period],[data-addeq],[data-editeq],[data-saveeqedit],[data-retireeq],[data-deleq],[data-blank],[data-addcl],[data-editcl],[data-savecledit],[data-delcl],[data-addexp],[data-editexp],[data-saveexp],[data-saveexpedit],[data-delexp],[data-photos],[data-delphoto],[data-backup],[data-savenew],[data-savereturn],[data-saveeq],[data-savecl],[data-extend],[data-saveext],[data-extquick],[data-editno],[data-saveno],[data-fixdone],[data-savefix],[data-reopen],[data-service],[data-saveservice],[data-delservice],[data-remindcl],[data-newrent],[data-opencl],[data-checkcl],[data-rentmode],[data-activate],[data-calnav],[data-calday],[data-caleqpick],[data-freedates],[data-chatins],[data-runins],[data-saveins],[data-addlost],[data-savelost],[data-editlost],[data-dellost],[data-logbusy],[data-remind-copy],[data-remind-sign],[data-expview],[data-expgroup],[data-scans],[data-delscan],[data-addsub],[data-editsub],[data-savesub],[data-savesubedit],[data-delsub],[data-close]");
   if(!b)return;const D=b.dataset;
   if(D.tab){tab=D.tab;if(tab!=="rent")histMode=false;render();}
   else if(D.new!=null)mNew();
@@ -1589,6 +1609,7 @@ document.addEventListener("click",e=>{
   else if(D.savecledit)saveClEdit(D.savecledit,b);
   else if(D.delcl)delCl(D.delcl);
   else if(D.expview){expView=D.expview;render();}
+  else if(D.expgroup){if(expOpen.has(D.expgroup))expOpen.delete(D.expgroup);else expOpen.add(D.expgroup);render();}
   else if(D.addsub!=null)mAddSub();
   else if(D.editsub)mEditSub(D.editsub);
   else if(D.savesub!=null)saveSub(b);
