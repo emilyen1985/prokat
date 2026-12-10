@@ -139,6 +139,12 @@ input,select{font-family:inherit;font-size:15px}
 .exp-gh .es{font-weight:700;font-size:13.5px;color:var(--ink)}
 .exp-gh .ech{font-size:10px;color:var(--muted);width:10px;transition:transform .15s}
 .exp-gh.op .ech{transform:rotate(90deg)}
+.exp-sh{display:flex;align-items:center;gap:8px;padding:8px 14px 8px 26px;cursor:pointer;border-bottom:1px solid var(--line2)}
+.exp-sh .ss{margin-left:auto;font-weight:700;font-size:13px;color:var(--ink)}
+.exp-sh .ecnt{color:var(--muted);font-size:11.5px}
+.exp-sh .ech{font-size:9px;color:var(--muted);width:9px;display:inline-block;transition:transform .15s}
+.exp-sh.op .ech{transform:rotate(90deg)}
+.exp-items .exp-row{padding-left:26px}
 .seg{display:flex;gap:2px;background:var(--line2);padding:2px;border-radius:9px}
 .seg button{padding:6px 12px;border-radius:7px;font-size:13px;font-weight:500;color:var(--muted)}
 .seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
@@ -916,10 +922,11 @@ function expPeriodKey(dISO,mode){
 function vExp(){
   const list=state.expenses.slice().sort((a,b)=>new Date(b.spent_on)-new Date(a.spent_on));
   const total=list.reduce((s,x)=>s+x.amount,0);
-  const rowHTML=x=>{const e=x.equipment_id?getEq(x.equipment_id):null;const c=EXPCOL[x.category]||EXPCOL.other;
+  const rowHTML=(x,hidePill)=>{const e=x.equipment_id?getEq(x.equipment_id):null;const c=EXPCOL[x.category]||EXPCOL.other;
     const title=x.note||EXPCAT[x.category]||x.category;
     const meta=[fmtDate(x.spent_on),e?esc(e.name):null].filter(Boolean).join(" · ");
-    return `<div class="exp-row" data-editexp="${x.id}"><div class="el"><div class="en">${esc(title)}</div><div class="em"><span class="exp-pill" style="background:${c[1]};color:${c[0]}">${esc(EXPCAT[x.category]||x.category)}</span>${meta?`<span>${meta}</span>`:""}</div></div><div class="ea">${rub(x.amount)}</div></div>`;};
+    const pill=hidePill?"":`<span class="exp-pill" style="background:${c[1]};color:${c[0]}">${esc(EXPCAT[x.category]||x.category)}</span>`;
+    return `<div class="exp-row" data-editexp="${x.id}"><div class="el"><div class="en">${esc(title)}</div><div class="em">${pill}${meta?`<span>${meta}</span>`:""}</div></div><div class="ea">${rub(x.amount)}</div></div>`;};
   const tabs=[["all","Все"],["month","Месяц"],["quarter","Квартал"],["year","Год"],["eq","Оборудование"]];
   const seg=`<div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 2px">${tabs.map(([k,v])=>`<button class="btn ${expView===k?'amber':'ghost'} sm" data-expview="${k}">${v}</button>`).join("")}</div>`;
   let body;
@@ -934,7 +941,16 @@ function vExp(){
     let arr=[...groups.values()];
     if(expView==="eq")arr.sort((a,b)=>b.sum-a.sum);
     body=arr.map(g=>{const op=expOpen.has(g.key);
-      return `<div class="exp-gh${op?' op':''}" data-expgroup="${g.key}"><span class="ech">▶</span><span class="ec">${esc(g.label)}<span class="ecnt">${g.items.length} шт.</span></span><span class="es">${rub(g.sum)}</span></div>${op?g.items.map(rowHTML).join(""):""}`;
+      let inner="";
+      if(op){
+        const cats=new Map();
+        g.items.forEach(x=>{if(!cats.has(x.category))cats.set(x.category,{cat:x.category,sum:0,items:[]});const o=cats.get(x.category);o.sum+=x.amount;o.items.push(x);});
+        inner=[...cats.values()].sort((a,b)=>b.sum-a.sum).map(cg=>{
+          const ck=g.key+"|"+cg.cat,cop=expOpen.has(ck),col=EXPCOL[cg.cat]||EXPCOL.other;
+          return `<div class="exp-sh${cop?' op':''}" data-expgroup="${ck}"><span class="ech">▶</span><span class="exp-pill" style="background:${col[1]};color:${col[0]}">${esc(EXPCAT[cg.cat]||cg.cat)}</span><span class="ecnt">${cg.items.length} шт.</span><span class="ss">${rub(cg.sum)}</span></div>${cop?`<div class="exp-items">${cg.items.map(x=>rowHTML(x,true)).join("")}</div>`:""}`;
+        }).join("");
+      }
+      return `<div class="exp-gh${op?' op':''}" data-expgroup="${g.key}"><span class="ech">▶</span><span class="ec">${esc(g.label)}<span class="ecnt">${g.items.length} шт.</span></span><span class="es">${rub(g.sum)}</span></div>${inner}`;
     }).join("")||`<div class="empty">Расходов пока нет.</div>`;
   }
   const hint=expView==="all"?"Заноси всё, на что тратишь. Жми на строку — редактировать.":"Жми на группу, чтобы развернуть. Суммы — итог по периоду/единице.";
