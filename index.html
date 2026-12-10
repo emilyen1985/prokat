@@ -848,29 +848,48 @@ function logBusy(){
 
 /* ==== расходы ==== */
 const EXPCAT={ad:"Реклама",repair:"Ремонт / ТО",purchase:"Приобретение",supplies:"Расходники",other:"Прочее"};
+let expView="all";
+function expPeriodKey(dISO,mode){
+  const y=dISO.slice(0,4),m=+dISO.slice(5,7);
+  if(mode==="year")return {key:y,label:y+" год"};
+  if(mode==="quarter"){const q=Math.floor((m-1)/3)+1,rn=["","I","II","III","IV"][q];return {key:y+"-Q"+q,label:rn+" кв. "+y};}
+  return {key:y+"-"+String(m).padStart(2,"0"),label:_cap(MONTHS[m-1])+" "+y};
+}
 function vExp(){
   const list=state.expenses.slice().sort((a,b)=>new Date(b.spent_on)-new Date(a.spent_on));
   const total=list.reduce((s,x)=>s+x.amount,0);
-  const rows=list.map(x=>{const e=x.equipment_id?getEq(x.equipment_id):null;
-    return `<div class="row clk" data-editexp="${x.id}"><div class="main"><div class="t">${rub(x.amount)} · ${esc(EXPCAT[x.category]||x.category)}</div><div class="s">${fmtDate(x.spent_on)}${e?' · '+esc(e.name):''}${x.note?' · '+esc(x.note):''}</div></div><span class="chev">›</span></div>`;}).join("")
-    ||`<div class="empty">Расходов пока нет.</div>`;
-  return `<div class="section"><div class="shead"><h2>Расходы · всего ${rub(total)}</h2><div class="sp"></div><button class="btn amber sm" data-addexp="1">+ Добавить</button></div><div class="sbody">${rows}</div></div>
+  const rowHTML=x=>{const e=x.equipment_id?getEq(x.equipment_id):null;
+    return `<div class="row clk" data-editexp="${x.id}"><div class="main"><div class="t">${rub(x.amount)} · ${esc(EXPCAT[x.category]||x.category)}</div><div class="s">${fmtDate(x.spent_on)}${e?' · '+esc(e.name):''}${x.note?' · '+esc(x.note):''}</div></div><span class="chev">›</span></div>`;};
+  const tabs=[["all","Все"],["month","Месяц"],["quarter","Квартал"],["year","Год"]];
+  const seg=`<div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 2px">${tabs.map(([k,v])=>`<button class="btn ${expView===k?'amber':'ghost'} sm" data-expview="${k}">${v}</button>`).join("")}</div>`;
+  let body;
+  if(expView==="all"){
+    body=list.map(rowHTML).join("")||`<div class="empty">Расходов пока нет.</div>`;
+  }else{
+    const groups=new Map();
+    list.forEach(x=>{const g=expPeriodKey(x.spent_on,expView);if(!groups.has(g.key))groups.set(g.key,{label:g.label,sum:0,items:[]});const o=groups.get(g.key);o.sum+=x.amount;o.items.push(x);});
+    body=[...groups.values()].map(g=>`<div style="display:flex;justify-content:space-between;align-items:baseline;font-weight:700;font-size:14.5px;padding:13px 2px 7px;border-bottom:2px solid var(--line);margin-top:4px"><span>${esc(g.label)}</span><span>${rub(g.sum)}</span></div>${g.items.map(rowHTML).join("")}`).join("")||`<div class="empty">Расходов пока нет.</div>`;
+  }
+  return `<div class="section"><div class="shead"><h2>Расходы · всего ${rub(total)}</h2><div class="sp"></div><button class="btn amber sm" data-addexp="1">+ Добавить</button></div>
+    ${seg}
+    <div class="sbody">${body}</div></div>
     <div class="note plain" style="max-width:none">Заноси всё, на что тратишь: реклама, ремонт, закупка техники, расходники. Расходы за период вычитаются из выручки в «Прибыли» на дашборде.</div>`;
 }
 function expFields(x){return `
-    <div class="two"><div class="fld"><label>Дата</label><input type="date" id="x-date" value="${esc(x.spent_on||iso(today))}"></div><div class="fld"><label>Сумма, ₽</label><input type="number" id="x-amount" value="${x.amount!=null?x.amount:''}"></div></div>
+    <div class="two"><div class="fld"><label>Дата</label><input type="date" id="x-date" max="${iso(today)}" value="${esc(x.spent_on||iso(today))}"></div><div class="fld"><label>Сумма, ₽</label><input type="number" id="x-amount" value="${x.amount!=null?x.amount:''}"></div></div>
     <div class="fld"><label>Категория</label><select id="x-cat">${Object.entries(EXPCAT).map(([k,v])=>`<option value="${k}" ${x.category===k?'selected':''}>${v}</option>`).join("")}</select></div>
     <div class="fld"><label>Привязать к оборудованию (для ремонта)</label><select id="x-eq"><option value="">— не привязывать —</option>${state.equipment.map(e=>`<option value="${e.id}" ${x.equipment_id===e.id?'selected':''}>${esc(e.name)}</option>`).join("")}</select></div>
     <div class="fld"><label>Заметка</label><input id="x-note" value="${esc(x.note||'')}" placeholder="за что"></div>`;
 }
 function expPayload(){return {spent_on:val("x-date")||iso(today),amount:N(val("x-amount")),category:el("x-cat").value,equipment_id:val("x-eq")||null,note:orNull(val("x-note"))};}
+function expGuard(){if(!N(val("x-amount"))){notify("Введите сумму",true);return false;}if((val("x-date")||iso(today))>iso(today)){notify("Дата в будущем — так нельзя. Поставь сегодняшнюю или более раннюю.",true);return false;}return true;}
 function mAddExp(){openM(`<h3>Новый расход</h3>${expFields({})}<div class="macts"><button class="btn ghost" data-close>Отмена</button><button class="btn amber" data-saveexp>Добавить</button></div>`);}
-async function saveExp(btn){if(!N(val("x-amount"))){notify("Введите сумму",true);return;}btn.disabled=true;
+async function saveExp(btn){if(!expGuard())return;btn.disabled=true;
   try{const {error}=await sb.from("expenses").insert([expPayload()]);if(error)throw error;closeM();await loadAll();render();notify("Расход добавлен");}
   catch(e){notify("Не сохранилось: "+e.message,true);btn.disabled=false;}}
 function mEditExp(id){const x=state.expenses.find(z=>z.id===id);if(!x)return;
   openM(`<h3>Расход</h3>${expFields(x)}<div class="macts"><button class="btn ghost" data-close>Отмена</button><button class="btn amber" data-saveexpedit="${id}">Сохранить</button></div><div class="mdiv"></div><div class="macts"><button class="btn danger" data-delexp="${id}">Удалить</button></div>`);}
-async function saveExpEdit(id,btn){if(!N(val("x-amount"))){notify("Введите сумму",true);return;}btn.disabled=true;
+async function saveExpEdit(id,btn){if(!expGuard())return;btn.disabled=true;
   try{const {error}=await sb.from("expenses").update(expPayload()).eq("id",id);if(error)throw error;closeM();await loadAll();render();notify("Сохранено");}
   catch(e){notify("Не сохранилось: "+e.message,true);btn.disabled=false;}}
 async function delExp(id){if(!confirm("Удалить расход? Необратимо."))return;const {error}=await sb.from("expenses").delete().eq("id",id);if(error){notify("Ошибка: "+error.message,true);return;}closeM();await loadAll();render();notify("Удалено");}
@@ -1520,6 +1539,7 @@ document.addEventListener("click",e=>{
   else if(D.editcl)mEditCl(D.editcl);
   else if(D.savecledit)saveClEdit(D.savecledit,b);
   else if(D.delcl)delCl(D.delcl);
+  else if(D.expview){expView=D.expview;render();}
   else if(D.addexp!=null)mAddExp();
   else if(D.editexp)mEditExp(D.editexp);
   else if(D.saveexp!=null)saveExp(b);
