@@ -1515,7 +1515,7 @@ async function saveService(btn){
   if(!s){notify("Укажи дату",true);return;}
   const end=svEnd(s,n);btn.disabled=true;
   let expense_id=null;
-  if(cost>0){const{data:exd,error:exe}=await sb.from("expenses").insert({amount:cost,category:"ремонт-ТО",equipment_id:eqId,note:"Сервис"+(reason?": "+reason:""),spent_on:s}).select("id").single();
+  if(cost>0){const{data:exd,error:exe}=await sb.from("expenses").insert({amount:cost,category:"repair",equipment_id:eqId,note:"Сервис"+(reason?": "+reason:""),spent_on:s}).select("id").single();
     if(exe){notify("Расход не записался: "+exe.message,true);btn.disabled=false;return;}expense_id=exd&&exd.id;}
   const {error}=await sb.from("service_blocks").insert({equipment_id:eqId,start_date:s,end_date:end,reason,cost,expense_id});
   if(error){notify("Не сохранилось: "+error.message,true);btn.disabled=false;return;}
