@@ -1083,12 +1083,11 @@ function mNew(presetEq,preClient){
     if(sdt&&pdt&&!isNaN(sD)&&!isNaN(pD)&&pD>sD){
       const cur=seq.value;
       seq.innerHTML=eqOptions(sD,pD,cur);
-      const o=seq.selectedOptions[0];
-      if(o&&o.dataset.dep!==undefined)el("f-dep").value=o.dataset.dep;
+      applyDep();
     }
     recalc();
   };
-  seq.addEventListener("change",()=>{const o=seq.selectedOptions[0];if(o&&o.dataset.dep!==undefined)el("f-dep").value=o.dataset.dep;el("f-total").dataset.auto="1";recalc();});
+  seq.addEventListener("change",()=>{el("f-total").dataset.auto="1";applyDep();recalc();});
   let durDays=Math.max(1,Math.round((plan0-start0)/DAY))||1;
   const setPlanFromStart=()=>{const sdt=val("f-start");if(!sdt)return;const sD=new Date(sdt);if(isNaN(sD))return;el("f-plan").value=toLocalInput(new Date(sD.getTime()+durDays*DAY));};
   const hiPresets=()=>{document.querySelectorAll(".fdur").forEach(b=>b.classList.toggle("on",+b.dataset.dur===durDays));};
@@ -1098,15 +1097,18 @@ function mNew(presetEq,preClient){
   hiPresets();
   el("f-total").addEventListener("input",()=>{el("f-total").dataset.auto="0";syncPre();});
   el("f-pre").addEventListener("input",()=>{el("f-pre").dataset.auto="0";});
+  el("f-dep").addEventListener("input",()=>{el("f-dep").dataset.auto="0";});
   const cs=el("f-cl");
-  const upd=()=>{el("cl-warn").innerHTML=clWarnHTML(cs.value);
+  const depDefault=()=>{const o=seq.selectedOptions[0];return (o&&o.dataset.dep!==undefined)?o.dataset.dep:0;};
+  const applyDep=()=>{const f=el("f-dep");if(!f||f.dataset.auto==="0")return;let noDep=false;const id=cs.value;if(id&&id!=="new"){const c=getCl(id);if(c&&clientTier(c).k==="green")noDep=true;}f.value=noDep?0:depDefault();};
+  const upd=()=>{let _w=clWarnHTML(cs.value);const _id=cs.value;if(_id&&_id!=="new"){const _c=getCl(_id);if(_c&&clientTier(_c).k==="green")_w+=`<div class="note plain">✅ Постоянный клиент (${esc(clientTier(_c).reason)}) — залог можно не брать, ставлю 0. Нужен залог — впиши сумму.</div>`;}el("cl-warn").innerHTML=_w;applyDep();
     el("newcl").innerHTML=cs.value==="new"
       ?`<div class="two"><div class="fld"><label>Имя клиента</label><input id="nc-name" placeholder="ФИО"></div><div class="fld"><label>Телефон</label><input id="nc-phone" data-phone="1" inputmode="tel" placeholder="+7 (___) ___-__-__"></div></div><div id="nc-dup"></div><div class="note plain">Паспортные данные для договора внесёшь во вкладке «Клиенты».</div>`:"";
     const np=el("nc-phone");if(np)np.addEventListener("input",()=>{const m=findClientByPhone(np.value,null),box=el("nc-dup");if(!box)return;
       box.innerHTML=m?`<div class="note" style="margin:0 0 10px">⚠ Этот номер уже у <b>${esc(m.full_name)}</b> — он уже в базе. <button type="button" class="btn ghost sm" data-usecl="${m.id}" style="margin-left:6px">Выбрать его</button></div>`:"";});};
   cs.addEventListener("change",upd);upd();
   el("newcl").addEventListener("click",ev=>{const b=ev.target.closest("[data-usecl]");if(!b)return;cs.value=b.dataset.usecl;upd();});
-  el("f-dep").value=(seq.selectedOptions[0]||{dataset:{}}).dataset.dep||0;recalc();
+  applyDep();recalc();
 }
 async function saveNew(btn){
   btn.disabled=true;
