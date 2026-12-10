@@ -241,14 +241,14 @@ let toastT;
 function notify(msg,isErr){const t=el("toast");t.textContent=msg;t.className=(isErr?"err ":"")+"show";clearTimeout(toastT);toastT=setTimeout(()=>t.className="",3600);}
 
 /* ==== состояние ==== */
-let state={equipment:[],clients:[],rentals:[],expenses:[],photos:[],lost:[],service:[]};
+let state={equipment:[],clients:[],rentals:[],expenses:[],photos:[],lost:[],service:[],subs:[]};
 const getEq=id=>state.equipment.find(x=>x.id===id);
 const getCl=id=>state.clients.find(x=>x.id===id);
 const phoneKey=s=>{const d=String(s||"").replace(/\D/g,"");return d.length>=10?d.slice(-10):d;};
 const findClientByPhone=(phone,exceptId)=>{const k=phoneKey(phone);if(k.length<10)return null;return state.clients.find(c=>c.id!==exceptId&&phoneKey(c.phone)===k)||null;};
 
 async function loadAll(_retry){
-  const [e,c,r,xp,ph,ls,sv]=await Promise.all([
+  const [e,c,r,xp,ph,ls,sv,sub]=await Promise.all([
     sb.from("v_equipment_status").select("*").order("created_at",{ascending:true}),
     sb.from("clients").select("*").order("created_at",{ascending:false}),
     sb.from("rentals").select("*").order("created_at",{ascending:false}),
@@ -256,8 +256,9 @@ async function loadAll(_retry){
     sb.from("rental_photos").select("*").order("created_at",{ascending:true}),
     sb.from("lost_requests").select("*").order("created_at",{ascending:false}),
     sb.from("service_blocks").select("*").order("start_date",{ascending:false}),
+    sb.from("subscriptions").select("*").order("activated_on",{ascending:false}),
   ]);
-  const err=e.error||c.error||r.error||xp.error||ph.error||(ls&&ls.error)||(sv&&sv.error);
+  const err=e.error||c.error||r.error||xp.error||ph.error||(ls&&ls.error)||(sv&&sv.error)||(sub&&sub.error);
   if(err){
     if(!_retry&&/jwt|expired|token|401/i.test(err.message||"")){
       const {data,error}=await sb.auth.refreshSession();
@@ -273,6 +274,7 @@ async function loadAll(_retry){
   state.photos=ph.data||[];
   state.lost=((ls&&ls.data)||[]).map(o=>({...o,est_price:o.est_price==null?null:N(o.est_price)}));
   state.service=((sv&&sv.data)||[]).map(o=>({...o,cost:N(o.cost)}));
+  state.subs=((sub&&sub.data)||[]).map(o=>({...o,cost:o.cost==null?null:N(o.cost),months:N(o.months)}));
 }
 
 /* ==== расчёты ==== */
@@ -847,7 +849,35 @@ function logBusy(){
 }
 
 /* ==== расходы ==== */
-const EXPCAT={ad:"Реклама",repair:"Ремонт / ТО",purchase:"Приобретение",supplies:"Расходники",other:"Прочее"};
+const EXPCAT={ad:"Реклама",repair:"Ремонт / ТО",purchase:"Приобретение",supplies:"Расходники",content:"Игры и подписки",other:"Прочее"};
+function subExpiry(s){if(!s.activated_on)return null;const d=parseLocalDay(s.activated_on);d.setMonth(d.getMonth()+(N(s.months)||12));return d;}
+function subDaysLeft(s){const e=subExpiry(s);if(!e)return null;return Math.round((e-parseLocalDay(iso(today)))/DAY);}
+function subsBlock(){
+  const list=(state.subs||[]).slice().sort((a,b)=>((subDaysLeft(a))==null?1e9:subDaysLeft(a))-((subDaysLeft(b))==null?1e9:subDaysLeft(b)));
+  const rows=list.map(s=>{
+    const exp=subExpiry(s),dl=subDaysLeft(s);let badge="";
+    if(dl!=null){const c=dl<0?["#DC2626","#FEE2E2"]:(dl<=30?["#B45309","#FEF3C7"]:["#15A34A","#DCFCE7"]);
+      const txt=dl<0?`просрочена ${-dl} дн.`:(dl===0?"истекает сегодня":`осталось ${dl} дн.`);
+      badge=`<span style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:${c[1]};color:${c[0]};margin-left:6px">${txt}</span>`;}
+    const sub=[s.activated_on?("активирована "+fmtDate(s.activated_on)):"",exp?("продлить до "+fmtDate(iso(exp))):"",s.cost?rub(s.cost):"",s.note?esc(s.note):""].filter(Boolean).join(" · ");
+    return `<div class="row clk" data-editsub="${s.id}"><div class="main"><div class="t">${esc(s.name)}${badge}</div><div class="s">${sub}</div></div><span class="chev">›</span></div>`;
+  }).join("")||`<div class="empty">Подписок пока нет. Добавь PS Plus, чтобы не пропустить продление.</div>`;
+  return `<div class="section"><div class="shead"><h2>Подписки и продления</h2><div class="sp"></div><button class="btn amber sm" data-addsub="1">+ Подписка</button></div><div class="sbody">${rows}</div>
+    <div class="note plain" style="max-width:none">Дата активации + срок → программа посчитает, когда продлевать, и подсветит, когда останется ≤30 дней.</div></div>`;
+}
+function subFields(s){return `
+    <div class="fld"><label>Название</label><input id="s-name" value="${esc(s.name||'')}" placeholder="напр. PS Plus Deluxe"></div>
+    <div class="two"><div class="fld"><label>Дата активации</label><input type="date" id="s-act" max="${iso(today)}" value="${esc(s.activated_on||iso(today))}"></div><div class="fld"><label>Срок, мес.</label><input type="number" id="s-months" value="${s.months!=null?s.months:12}"></div></div>
+    <div class="fld"><label>Стоимость, ₽ (для справки)</label><input type="number" id="s-cost" value="${s.cost!=null?s.cost:''}"></div>
+    <div class="fld"><label>Заметка</label><input id="s-note" value="${esc(s.note||'')}" placeholder="напр. обе консоли, общий аккаунт"></div>`;}
+function subPayload(){return {name:(val("s-name")||"Подписка").trim(),activated_on:val("s-act")||null,months:N(val("s-months"))||12,cost:val("s-cost")?N(val("s-cost")):null,note:orNull(val("s-note"))};}
+function mAddSub(){openM(`<h3>Новая подписка</h3>${subFields({})}<div class="macts"><button class="btn ghost" data-close>Отмена</button><button class="btn amber" data-savesub>Добавить</button></div>`);}
+function mEditSub(id){const s=(state.subs||[]).find(z=>z.id===id);if(!s)return;openM(`<h3>Подписка</h3>${subFields(s)}<div class="macts"><button class="btn ghost" data-close>Отмена</button><button class="btn amber" data-savesubedit="${id}">Сохранить</button></div><div class="mdiv"></div><div class="macts"><button class="btn danger" data-delsub="${id}">Удалить</button></div>`);}
+async function saveSub(btn){if(!(val("s-name")||"").trim()){notify("Введите название",true);return;}btn.disabled=true;
+  try{const {error}=await sb.from("subscriptions").insert([subPayload()]);if(error)throw error;closeM();await loadAll();render();notify("Подписка добавлена");}catch(e){notify("Не сохранилось: "+e.message,true);btn.disabled=false;}}
+async function saveSubEdit(id,btn){btn.disabled=true;
+  try{const {error}=await sb.from("subscriptions").update(subPayload()).eq("id",id);if(error)throw error;closeM();await loadAll();render();notify("Сохранено");}catch(e){notify("Не сохранилось: "+e.message,true);btn.disabled=false;}}
+async function delSub(id){if(!confirm("Удалить подписку?"))return;const {error}=await sb.from("subscriptions").delete().eq("id",id);if(error){notify("Ошибка: "+error.message,true);return;}closeM();await loadAll();render();notify("Удалено");}
 let expView="all";
 function expPeriodKey(dISO,mode){
   const y=dISO.slice(0,4),m=+dISO.slice(5,7);
@@ -875,7 +905,8 @@ function vExp(){
     if(expView==="eq")arr.sort((a,b)=>b.sum-a.sum);
     body=arr.map(g=>`<div style="display:flex;justify-content:space-between;align-items:baseline;font-weight:700;font-size:14.5px;padding:13px 2px 7px;border-bottom:2px solid var(--line);margin-top:4px"><span>${esc(g.label)}</span><span>${rub(g.sum)}</span></div>${g.items.map(rowHTML).join("")}`).join("")||`<div class="empty">Расходов пока нет.</div>`;
   }
-  return `<div class="section"><div class="shead"><h2>Расходы · всего ${rub(total)}</h2><div class="sp"></div><button class="btn amber sm" data-addexp="1">+ Добавить</button></div>
+  return `${subsBlock()}
+    <div class="section"><div class="shead"><h2>Расходы · всего ${rub(total)}</h2><div class="sp"></div><button class="btn amber sm" data-addexp="1">+ Добавить</button></div>
     ${seg}
     <div class="sbody">${body}</div></div>
     <div class="note plain" style="max-width:none">Заноси всё, на что тратишь: реклама, ремонт, закупка техники, расходники. Расходы за период вычитаются из выручки в «Прибыли» на дашборде.</div>`;
@@ -1510,7 +1541,7 @@ async function saveInsights(id){
 
 /* ==== события ==== */
 document.addEventListener("click",e=>{
-  const b=e.target.closest("[data-tab],[data-new],[data-return],[data-doc],[data-docmode],[data-delr],[data-hist],[data-period],[data-addeq],[data-editeq],[data-saveeqedit],[data-retireeq],[data-deleq],[data-blank],[data-addcl],[data-editcl],[data-savecledit],[data-delcl],[data-addexp],[data-editexp],[data-saveexp],[data-saveexpedit],[data-delexp],[data-photos],[data-delphoto],[data-backup],[data-savenew],[data-savereturn],[data-saveeq],[data-savecl],[data-extend],[data-saveext],[data-extquick],[data-editno],[data-saveno],[data-fixdone],[data-savefix],[data-reopen],[data-service],[data-saveservice],[data-delservice],[data-remindcl],[data-newrent],[data-opencl],[data-checkcl],[data-rentmode],[data-activate],[data-calnav],[data-calday],[data-caleqpick],[data-freedates],[data-chatins],[data-runins],[data-saveins],[data-addlost],[data-savelost],[data-editlost],[data-dellost],[data-logbusy],[data-remind-copy],[data-remind-sign],[data-expview],[data-scans],[data-delscan],[data-close]");
+  const b=e.target.closest("[data-tab],[data-new],[data-return],[data-doc],[data-docmode],[data-delr],[data-hist],[data-period],[data-addeq],[data-editeq],[data-saveeqedit],[data-retireeq],[data-deleq],[data-blank],[data-addcl],[data-editcl],[data-savecledit],[data-delcl],[data-addexp],[data-editexp],[data-saveexp],[data-saveexpedit],[data-delexp],[data-photos],[data-delphoto],[data-backup],[data-savenew],[data-savereturn],[data-saveeq],[data-savecl],[data-extend],[data-saveext],[data-extquick],[data-editno],[data-saveno],[data-fixdone],[data-savefix],[data-reopen],[data-service],[data-saveservice],[data-delservice],[data-remindcl],[data-newrent],[data-opencl],[data-checkcl],[data-rentmode],[data-activate],[data-calnav],[data-calday],[data-caleqpick],[data-freedates],[data-chatins],[data-runins],[data-saveins],[data-addlost],[data-savelost],[data-editlost],[data-dellost],[data-logbusy],[data-remind-copy],[data-remind-sign],[data-expview],[data-scans],[data-delscan],[data-addsub],[data-editsub],[data-savesub],[data-savesubedit],[data-delsub],[data-close]");
   if(!b)return;const D=b.dataset;
   if(D.tab){tab=D.tab;if(tab!=="rent")histMode=false;render();}
   else if(D.new!=null)mNew();
@@ -1545,6 +1576,11 @@ document.addEventListener("click",e=>{
   else if(D.savecledit)saveClEdit(D.savecledit,b);
   else if(D.delcl)delCl(D.delcl);
   else if(D.expview){expView=D.expview;render();}
+  else if(D.addsub!=null)mAddSub();
+  else if(D.editsub)mEditSub(D.editsub);
+  else if(D.savesub!=null)saveSub(b);
+  else if(D.savesubedit)saveSubEdit(D.savesubedit,b);
+  else if(D.delsub)delSub(D.delsub);
   else if(D.addexp!=null)mAddExp();
   else if(D.editexp)mEditExp(D.editexp);
   else if(D.saveexp!=null)saveExp(b);
@@ -1639,7 +1675,7 @@ el("logout").addEventListener("click",async()=>{await sb.auth.signOut();location
 
 let backupBusy=false;
 function triggerDownload(blob,name){const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),8000);}
-function backupSnapshot(){return {exported_at:new Date().toISOString(),equipment:state.equipment,clients:state.clients,rentals:state.rentals,expenses:state.expenses,photos:state.photos,lost_requests:state.lost,service_blocks:state.service};}
+function backupSnapshot(){return {exported_at:new Date().toISOString(),equipment:state.equipment,clients:state.clients,rentals:state.rentals,expenses:state.expenses,photos:state.photos,lost_requests:state.lost,service_blocks:state.service,subscriptions:state.subs};}
 function backupData(){
   triggerDownload(new Blob([JSON.stringify(backupSnapshot(),null,2)],{type:"application/json"}),"prokat-data-"+iso(today)+".json");
   notify("Данные сохранены ✓");
