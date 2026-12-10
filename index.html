@@ -609,7 +609,7 @@ function calTimeline(units){
     (state.service||[]).filter(v=>v.equipment_id===e.id).forEach(v=>{
       const s=parseLocalDay(v.start_date),en=parseLocalDay(v.end_date);
       if(en<winStart||s>winEnd)return;
-      out.push({sd:colOf(s),ed:colOf(en),cls:"sv",label:"сервис",title:"Сервис"+(v.reason?": "+v.reason:"")});
+      out.push({sd:colOf(s),ed:colOf(en),cls:"sv",label:"сервис",title:"Сервис"+(v.reason?": "+v.reason:""),dYmd:iso(s)});
     });
     return out.sort((a,b)=>a.sd-b.sd);
   };
@@ -619,7 +619,7 @@ function calTimeline(units){
   const mdiv=LEAD>0?`<div class="gmonthdiv" style="left:calc(${LEAD}/${cols}*100%)"></div>`:'';
   const pband=LEAD>0?`<div class="gprev" style="width:calc(${LEAD}/${cols}*100%)"></div>`:'';
   const rows=units.map(e=>{
-    const bars=barsFor(e).map(b=>`<div class="gbar ${b.cls}" style="grid-column:${b.sd}/${b.ed+1}"${b.rid?` data-calday="${e.id}|${b.dYmd}"`:''} title="${esc(b.title)}">${esc(b.label)}</div>`).join("");
+    const bars=barsFor(e).map(b=>`<div class="gbar ${b.cls}" style="grid-column:${b.sd}/${b.ed+1}"${b.dYmd?` data-calday="${e.id}|${b.dYmd}"`:''} title="${esc(b.title)}">${esc(b.label)}</div>`).join("");
     const tl=todayCol?`<div class="gtodayline" style="left:calc((${todayCol} - 0.5)/${cols}*100%)"></div>`:'';
     return `<div class="gcal-row"><div class="gcal-name" data-caleqpick="${e.id}" title="${esc(e.name)}">${esc(e.name)}</div><div class="gcal-track" style="grid-template-columns:repeat(${cols},1fr);--colw:calc(100%/${cols})">${pband}${bars}${mdiv}${tl}</div></div>`;
   }).join("");
@@ -734,8 +734,10 @@ function mCalDay(key){
   const rs=rentalsOnDay(eqId,dISO);
   const rows=rs.map(r=>{const c=getCl(r.client_id);const st=r.status==="active"?(isOverdue(r)?"просрочка":"аренда"):r.status==="booked"?"бронь":"была";
     return `<div class="row"><div class="main"><div class="t">${c?esc(c.full_name):'—'}${r.contract_number?` <span style="color:var(--faint);font-weight:400">№${r.contract_number}</span>`:''}</div><div class="s">${fmtDT(rStart(r))}→${fmtDT(r.status==="done"?rActualEnd(r):rPlanEnd(r))} · ${st}</div></div></div>`;}).join("");
+  const svc=(state.service||[]).filter(v=>v.equipment_id===eqId&&v.start_date<=dISO&&v.end_date>=dISO);
+  const svcRows=svc.map(v=>`<div class="row"><div class="main"><div class="t" style="color:#64748b">🔧 Сервис${v.reason?': '+esc(v.reason):''}</div><div class="s">${fmtDate(v.start_date)}–${fmtDate(v.end_date)}${v.cost?' · '+rub(N(v.cost)):''}</div></div></div>`).join("");
   const dd=parseLocalDay(dISO);
-  openM(`<h3>${esc(e?e.name:'')} · ${pad2(dd.getDate())}.${pad2(dd.getMonth()+1)}</h3><div class="sbody" style="margin:-4px 0 8px">${rows||'<div class="empty">Свободно</div>'}</div><div class="macts"><button class="btn ghost" data-close>Закрыть</button></div>`);
+  openM(`<h3>${esc(e?e.name:'')} · ${pad2(dd.getDate())}.${pad2(dd.getMonth()+1)}</h3><div class="sbody" style="margin:-4px 0 8px">${svcRows}${rows||(svcRows?'':'<div class="empty">Свободно</div>')}</div><div class="macts"><button class="btn ghost" data-close>Закрыть</button></div>`);
 }
 function calNav(n){calM+=n;if(calM<0){calM=11;calY--;}if(calM>11){calM=0;calY++;}render();}
 async function activateBooking(id){const {error}=await sb.from("rentals").update({status:"active"}).eq("id",id);if(error){notify("Ошибка: "+error.message,true);return;}await loadAll();render();notify("Выдано — в активных");}
