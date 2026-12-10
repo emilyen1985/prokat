@@ -860,15 +860,20 @@ function vExp(){
   const total=list.reduce((s,x)=>s+x.amount,0);
   const rowHTML=x=>{const e=x.equipment_id?getEq(x.equipment_id):null;
     return `<div class="row clk" data-editexp="${x.id}"><div class="main"><div class="t">${rub(x.amount)} · ${esc(EXPCAT[x.category]||x.category)}</div><div class="s">${fmtDate(x.spent_on)}${e?' · '+esc(e.name):''}${x.note?' · '+esc(x.note):''}</div></div><span class="chev">›</span></div>`;};
-  const tabs=[["all","Все"],["month","Месяц"],["quarter","Квартал"],["year","Год"]];
+  const tabs=[["all","Все"],["month","Месяц"],["quarter","Квартал"],["year","Год"],["eq","Оборудование"]];
   const seg=`<div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 2px">${tabs.map(([k,v])=>`<button class="btn ${expView===k?'amber':'ghost'} sm" data-expview="${k}">${v}</button>`).join("")}</div>`;
   let body;
   if(expView==="all"){
     body=list.map(rowHTML).join("")||`<div class="empty">Расходов пока нет.</div>`;
   }else{
     const groups=new Map();
-    list.forEach(x=>{const g=expPeriodKey(x.spent_on,expView);if(!groups.has(g.key))groups.set(g.key,{label:g.label,sum:0,items:[]});const o=groups.get(g.key);o.sum+=x.amount;o.items.push(x);});
-    body=[...groups.values()].map(g=>`<div style="display:flex;justify-content:space-between;align-items:baseline;font-weight:700;font-size:14.5px;padding:13px 2px 7px;border-bottom:2px solid var(--line);margin-top:4px"><span>${esc(g.label)}</span><span>${rub(g.sum)}</span></div>${g.items.map(rowHTML).join("")}`).join("")||`<div class="empty">Расходов пока нет.</div>`;
+    list.forEach(x=>{let k,lbl;
+      if(expView==="eq"){k=x.equipment_id||"__gen";lbl=x.equipment_id?((getEq(x.equipment_id)||{}).name||"Оборудование"):"Общие (без привязки)";}
+      else{const g=expPeriodKey(x.spent_on,expView);k=g.key;lbl=g.label;}
+      if(!groups.has(k))groups.set(k,{label:lbl,sum:0,items:[]});const o=groups.get(k);o.sum+=x.amount;o.items.push(x);});
+    let arr=[...groups.values()];
+    if(expView==="eq")arr.sort((a,b)=>b.sum-a.sum);
+    body=arr.map(g=>`<div style="display:flex;justify-content:space-between;align-items:baseline;font-weight:700;font-size:14.5px;padding:13px 2px 7px;border-bottom:2px solid var(--line);margin-top:4px"><span>${esc(g.label)}</span><span>${rub(g.sum)}</span></div>${g.items.map(rowHTML).join("")}`).join("")||`<div class="empty">Расходов пока нет.</div>`;
   }
   return `<div class="section"><div class="shead"><h2>Расходы · всего ${rub(total)}</h2><div class="sp"></div><button class="btn amber sm" data-addexp="1">+ Добавить</button></div>
     ${seg}
