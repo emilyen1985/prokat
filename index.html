@@ -1407,17 +1407,19 @@ async function delRental(id){
 let extId=null;
 function mExtend(id){
   const r=state.rentals.find(x=>x.id===id);if(!r||(r.status!=="active"&&r.status!=="booked"))return;
-  extId=id;const e=getEq(r.equipment_id),c=getCl(r.client_id);
-  openM(`<h3>Продлить аренду</h3>
-    <div class="note plain">${e?esc(e.name):'—'} · ${c?esc(c.full_name):'—'}<br>Текущий срок возврата: <b>${fmtDTHuman(rPlanEnd(r))}</b> · след. сутки ${rub(rNext(r))}</div>
+  extId=id;const e=getEq(r.equipment_id),c=getCl(r.client_id);const booked=r.status==="booked";
+  const clOpts=state.clients.slice().sort((a,b)=>String(a.full_name).localeCompare(String(b.full_name),"ru")).map(x=>`<option value="${x.id}"${x.id===r.client_id?' selected':''}>${esc(x.full_name)}${x.phone?' · '+esc(x.phone):''}</option>`).join("");
+  openM(`<h3>${booked?"Изменить бронь":"Продлить аренду"}</h3>
+    <div class="note plain">${e?esc(e.name):'—'}<br>Текущий срок возврата: <b>${fmtDTHuman(rPlanEnd(r))}</b> · след. сутки ${rub(rNext(r))}</div>
+    <div class="fld" style="margin-top:12px"><label>Клиент</label><select id="ext-cl">${clOpts}</select></div>
     <div class="macts" style="flex-wrap:wrap">
       <button class="btn ghost sm" data-extquick="1">+1 сут</button>
       <button class="btn ghost sm" data-extquick="3">+3 сут</button>
       <button class="btn ghost sm" data-extquick="7">+7 сут</button>
     </div>
-    <div class="fld" style="margin-top:12px"><label>Новый срок возврата (дата и время)</label><input type="datetime-local" id="ext-at" value="${toLocalInput(rPlanEnd(r))}"></div>
+    <div class="fld" style="margin-top:12px"><label>Срок возврата (дата и время)</label><input type="datetime-local" id="ext-at" value="${toLocalInput(rPlanEnd(r))}"></div>
     <div class="note plain" id="ext-prev" style="margin-bottom:12px"></div>
-    <div class="macts"><button class="btn ghost" data-close>Отмена</button><button class="btn amber" data-saveext="${id}">Продлить</button></div>`);
+    <div class="macts"><button class="btn ghost" data-close>Отмена</button><button class="btn amber" data-saveext="${id}">Сохранить</button></div>`);
   el("ext-at").addEventListener("input",extPrev);extPrev();
 }
 function extPrev(){
@@ -1439,11 +1441,12 @@ async function saveExt(id,btn){
   if(!nv){notify("Укажи новый срок",true);return;}
   const nd=new Date(nv);
   if(nd<=rStart(r)){notify("Срок должен быть позже выдачи",true);return;}
-  if(Math.abs(nd-rPlanEnd(r))<60000){closeM();return;}
+  const newCl=val("ext-cl")||r.client_id;
+  if(Math.abs(nd-rPlanEnd(r))<60000&&newCl===r.client_id){closeM();return;}
   btn.disabled=true;
-  const {error}=await sb.from("rentals").update({plan_return_at:nd.toISOString(),plan_return_date:dayISO(nd)}).eq("id",id);
+  const {error}=await sb.from("rentals").update({plan_return_at:nd.toISOString(),plan_return_date:dayISO(nd),client_id:newCl}).eq("id",id);
   if(error){if(overlapErr(error)){notify("Пересечение: следующая бронь этой единицы мешает продлению.",true);btn.disabled=false;return;}notify("Не сохранилось: "+error.message,true);btn.disabled=false;return;}
-  closeM();await loadAll();render();notify("Продлено до "+fmtDTHuman(nd));
+  closeM();await loadAll();render();notify("Сохранено");
 }
 function mEditNo(id){
   const r=state.rentals.find(x=>x.id===id);if(!r)return;const e=getEq(r.equipment_id),c=getCl(r.client_id);
