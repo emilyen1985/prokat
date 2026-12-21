@@ -177,12 +177,15 @@ input,select{font-family:inherit;font-size:15px}
 .gear-pick:hover{background:#F1F2F4}
 .gear-pick input{width:18px;height:18px;flex:none;margin:0}
 .gear-pick.on{background:#FEF3E2}
-.gspoiler{border-bottom:1px solid var(--line2)}
-.gspoiler:last-child{border-bottom:none}
-.gspoiler>summary{list-style:none;cursor:pointer;padding:8px 10px;font-size:12.5px;font-weight:700;color:var(--muted);display:flex;gap:6px;align-items:center}
+.gearlist{padding:0;background:transparent;border:none;max-height:300px}
+.gspoiler{border:1px solid var(--line);border-radius:10px;margin:0 2px 7px;overflow:hidden;background:#fff}
+.gspoiler>summary{list-style:none;cursor:pointer;padding:10px 12px;font-size:13px;font-weight:700;color:var(--ink);display:flex;gap:9px;align-items:center;background:#EEF0F2;user-select:none}
+.gspoiler>summary:hover{background:#E4E7EA}
 .gspoiler>summary::-webkit-details-marker{display:none}
-.gspoiler>summary::before{content:"▸";font-size:11px;color:var(--faint)}
-.gspoiler[open]>summary::before{content:"▾"}
+.gspoiler>summary::before{content:"▶";font-size:10px;color:var(--amber);width:12px}
+.gspoiler[open]>summary::before{content:"▼"}
+.gspoiler>summary>.gcount{margin-left:auto;background:#fff;border:1px solid var(--line);border-radius:999px;min-width:20px;text-align:center;font-size:11px;font-weight:700;color:var(--muted);padding:1px 7px}
+.gspoiler .gear-pick{border-top:1px solid var(--line2)}
 .chk{display:flex;gap:8px;align-items:center;margin:4px 0 10px;font-size:14px}
 .chk input{width:auto}
 @media(max-width:640px){.kpis{grid-template-columns:1fr 1fr}.kpi .v{font-size:24px}.wrap{padding:0 12px 80px}}
@@ -1551,7 +1554,7 @@ function mNewGear(presetEq,preClient){
   const itemRow=e=>`<label class="gear-pick"><input type="checkbox" class="gi" value="${e.id}" data-cat="${esc(e.category||'')}"${presetEq===e.id?' checked':''}><span>${gearIcon(e)} ${e.code?`<b>${esc(e.code)}</b> `:''}${esc(e.name)}${e.gear_size?` · ${esc(e.gear_size)}`:''}${e.gender?` · ${esc(e.gender)}`:''}</span></label>`;
   const listHTML=(sD,pD)=>{const its=freeItems(sD,pD);if(!its.length)return `<div class="empty">На эти даты всё занято.</div>`;
     const by={};its.forEach(e=>{let t=gearType(e.category);if(t==="other")t="skipass";(by[t]=by[t]||[]).push(e);});
-    return GROUPS.filter(([k])=>by[k]&&by[k].length).map(([k,title])=>`<details open class="gspoiler"><summary>${title} <span style="color:var(--faint);font-weight:400">${by[k].length}</span></summary>${by[k].map(itemRow).join("")}</details>`).join("");};
+    return GROUPS.filter(([k])=>by[k]&&by[k].length).map(([k,title])=>`<details open class="gspoiler"><summary>${title}<span class="gcount">${by[k].length}</span></summary>${by[k].map(itemRow).join("")}</details>`).join("");};
   openM(`<h3>Новый прокат / бронь · снаряжение</h3>
     <div class="fld"><label>Что берёт клиент (отметь всё)</label><div id="f-gear" class="gearlist">${listHTML(start0,plan0)}</div></div>
     <div class="fld"><label>Клиент</label><select id="f-cl">${state.clients.map(c=>`<option value="${c.id}"${preClient===c.id?' selected':''}>${esc(c.full_name)} · ${esc(c.phone||'')}</option>`).join("")}<option value="new">+ новый клиент…</option></select></div>
