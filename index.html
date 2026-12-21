@@ -1556,6 +1556,16 @@ function mNewGear(presetEq,preClient){
     const by={};its.forEach(e=>{let t=gearType(e.category);if(t==="other")t="skipass";(by[t]=by[t]||[]).push(e);});
     return GROUPS.filter(([k])=>by[k]&&by[k].length).map(([k,title])=>`<details open class="gspoiler"><summary>${title}<span class="gcount">${by[k].length}</span></summary>${by[k].map(itemRow).join("")}</details>`).join("");};
   openM(`<h3>Новый прокат / бронь · снаряжение</h3>
+    <details class="gspoiler" style="margin:0 2px 12px"><summary>📋 Прайс снаряжения</summary>
+      <div style="padding:9px 12px;font-size:12.5px;line-height:1.75">
+        <div>Комплект (сноуборд/лыжи): <b>1200</b> пн–чт · <b>1400</b> пт–вс</div>
+        <div>Полный (+ шлем + маска): <b>1500</b> / <b>1800</b></div>
+        <div>Только доска/лыжи или ботинки: <b>700</b></div>
+        <div>Шлем <b>300</b> · Маска <b>300</b> · Ski&nbsp;Pass <b>100</b></div>
+        <div style="color:var(--muted);margin-top:5px">Скидки: от 3 сут −10%, от 7 сут −20%</div>
+        <div style="color:var(--muted)">Доставка: 300 в одну / 600 туда-обратно · бесплатно от 3 сут или 2 комплектов</div>
+        <div style="color:var(--muted)">Залог: 5000 ₽ за комплект</div>
+      </div></details>
     <div class="fld"><label>Что берёт клиент (отметь всё)</label><div id="f-gear" class="gearlist">${listHTML(start0,plan0)}</div></div>
     <div class="fld"><label>Клиент</label><select id="f-cl">${state.clients.map(c=>`<option value="${c.id}"${preClient===c.id?' selected':''}>${esc(c.full_name)} · ${esc(c.phone||'')}</option>`).join("")}<option value="new">+ новый клиент…</option></select></div>
     <div id="cl-warn"></div><div id="newcl"></div>
