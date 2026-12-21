@@ -277,6 +277,19 @@ const rDOK=r=>dir==="all"||dOK(getEq(r.equipment_id));
 const curEquip=()=>state.equipment.filter(dOK);
 const curRentals=()=>state.rentals.filter(rDOK);
 const curExpenses=()=>dir==="all"?state.expenses:state.expenses.filter(x=>x.equipment_id&&dOK(getEq(x.equipment_id)));
+function gearIcon(e){if(!e)return "";const c=String(e.code||"").toUpperCase(),cat=String(e.category||"").toLowerCase();
+  if(c.startsWith("СН")||/сноуборд/.test(cat))return "🏂";
+  if(c.startsWith("БС")||c.startsWith("БЛ")||/ботин/.test(cat))return "🥾";
+  if(c.startsWith("ГЛ")||/лыж/.test(cat))return "🎿";
+  if(c.startsWith("ШЛ")||/шлем/.test(cat))return "⛑️";
+  if(c.startsWith("МС")||/маск/.test(cat))return "🥽";
+  if(c.startsWith("ЗЩ")||/защит/.test(cat))return "🛡️";
+  if(c.startsWith("СП")||/ski ?pass|ски ?пасс|ski pass|карта/.test(cat))return "🎟️";
+  if(e.direction==="ps5"||/ps5|playstation|консол|пристав/.test(cat))return "🎮";
+  if(e.direction==="build"||/перфоратор|дрель|строй|шуруповёрт|бетон/.test(cat))return "🔧";
+  if(e.direction==="active")return "⛷️";
+  return "📦";}
+const eqLabel=e=>(gearIcon(e)+" "+esc(e&&e.name||"")).trim();
 const getCl=id=>state.clients.find(x=>x.id===id);
 const phoneKey=s=>{const d=String(s||"").replace(/\D/g,"");return d.length>=10?d.slice(-10):d;};
 const findClientByPhone=(phone,exceptId)=>{const k=phoneKey(phone);if(k.length<10)return null;return state.clients.find(c=>c.id!==exceptId&&phoneKey(c.phone)===k)||null;};
@@ -642,7 +655,7 @@ function calTimeline(units){
   const rows=units.map(e=>{
     const bars=barsFor(e).map(b=>`<div class="gbar ${b.cls}" style="grid-column:${b.sd}/${b.ed+1}"${b.dYmd?` data-calday="${e.id}|${b.dYmd}"`:''} title="${esc(b.title)}">${esc(b.label)}</div>`).join("");
     const tl=todayCol?`<div class="gtodayline" style="left:calc((${todayCol} - 0.5)/${cols}*100%)"></div>`:'';
-    return `<div class="gcal-row"><div class="gcal-name" data-caleqpick="${e.id}" title="${esc(e.name)}">${esc(e.name)}</div><div class="gcal-track" style="grid-template-columns:repeat(${cols},1fr);--colw:calc(100%/${cols})">${pband}${bars}${mdiv}${tl}</div></div>`;
+    return `<div class="gcal-row"><div class="gcal-name" data-caleqpick="${e.id}" title="${esc(e.name)}">${gearIcon(e)} ${esc(e.name)}</div><div class="gcal-track" style="grid-template-columns:repeat(${cols},1fr);--colw:calc(100%/${cols})">${pband}${bars}${mdiv}${tl}</div></div>`;
   }).join("");
   return `<div class="section" style="padding:14px">
     <div class="gcal" style="--namew:${calNameW}px">
@@ -738,7 +751,7 @@ function vCal(){
       <button class="btn icon" data-calnav="1">›</button>
       <div class="sp"></div>
       <button class="btn amber sm" data-freedates="1" style="margin-right:8px">📋 Свободные даты</button>
-      <select id="cal-eq" style="padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:#FBFBFC;max-width:150px"><option value="all"${calEq==="all"?" selected":""}>Все единицы</option>${units.map(e=>`<option value="${e.id}"${calEq===e.id?" selected":""}>${esc(e.name)}</option>`).join("")}</select>
+      <select id="cal-eq" style="padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:#FBFBFC;max-width:150px"><option value="all"${calEq==="all"?" selected":""}>Все единицы</option>${units.map(e=>`<option value="${e.id}"${calEq===e.id?" selected":""}>${eqLabel(e)}</option>`).join("")}</select>
     </div>
     <div style="padding:10px 14px;display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted)">
       <span><span class="cdot cd-act"></span> аренда</span>
@@ -842,7 +855,7 @@ function vEq(){
     const driveLink=e.drive_url?` · <a href="${esc(e.drive_url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="color:var(--blue);text-decoration:none">📁 фото</a>`:"";
     const noteLine=e.notes?`<div class="s" style="color:${alarm?'#DC2626':'var(--faint)'}">${alarm?'⚠ ':''}${esc(e.notes)}</div>`:'';
     const thumb=e.photo_url?`<img src="${esc(e.photo_url)}" alt="" style="width:44px;height:44px;border-radius:8px;object-fit:cover;flex:none" onerror="this.style.display='none'">`:'';
-    return `<div class="row clk" data-editeq="${e.id}">${thumb}<div class="main"><div class="t">${e.code?`<span style="color:var(--faint);font-weight:700">${esc(e.code)}</span> `:''}${esc(e.name)}${gearMeta?` <span style="color:var(--muted);font-weight:400;font-size:12.5px">· ${gearMeta}</span>`:''}</div><div class="s">${price} · залог ${rub(e.deposit)}${e.serial_number?' · S/N '+esc(e.serial_number):''}${e.seal_number?' · 🔒 '+esc(e.seal_number):''}${driveLink}</div>${kit?`<div class="s" style="color:var(--faint)">${esc(kit)}</div>`:''}${noteLine}${svLine?`<div class="s" style="color:#64748b">${svLine}</div>`:''}
+    return `<div class="row clk" data-editeq="${e.id}">${thumb}<div class="main"><div class="t">${gearIcon(e)} ${e.code?`<span style="color:var(--faint);font-weight:700">${esc(e.code)}</span> `:''}${esc(e.name)}${gearMeta?` <span style="color:var(--muted);font-weight:400;font-size:12.5px">· ${gearMeta}</span>`:''}</div><div class="s">${price} · залог ${rub(e.deposit)}${e.serial_number?' · S/N '+esc(e.serial_number):''}${e.seal_number?' · 🔒 '+esc(e.seal_number):''}${driveLink}</div>${kit?`<div class="s" style="color:var(--faint)">${esc(kit)}</div>`:''}${noteLine}${svLine?`<div class="s" style="color:#64748b">${svLine}</div>`:''}
       <div class="bar"><i style="width:${Math.min(100,roi)}%"></i></div></div>
       <div class="r">${pill(eqLiveStatus(e))}<div class="s num" style="margin-top:6px">окуп. ${roi}%</div></div><span class="chev">›</span></div>`;}).join("")
     ||`<div class="empty">Нет оборудования.</div>`;
@@ -891,7 +904,7 @@ function vRoi(){
   const data=units.map(e=>({e,p:payback(e)})).sort((a,b)=>b.p.pct-a.p.pct);
   const totInv=data.reduce((s,x)=>s+x.p.invested,0),totRet=data.reduce((s,x)=>s+x.p.returned,0);
   const generalExp=state.expenses.filter(x=>!x.equipment_id).reduce((s,x)=>s+x.amount,0);
-  const rows=data.map(({e,p})=>`<div class="row clk" data-editeq="${e.id}"><div class="main"><div class="t">${esc(e.name)}</div>
+  const rows=data.map(({e,p})=>`<div class="row clk" data-editeq="${e.id}"><div class="main"><div class="t">${gearIcon(e)} ${esc(e.name)}</div>
     <div class="s">вложено ${rub(p.invested)}${p.spent?` <span style="color:var(--faint)">(закупка ${rub(e.purchase_price)} + расходы ${rub(p.spent)})</span>`:''} · вернулось ${rub(p.returned)}</div>
     <div class="bar g"><i style="width:${Math.min(100,p.pct)}%"></i></div></div>
     <div class="r"><div class="t num">${Math.round(p.pct)}%</div><div class="s num" style="margin-top:2px;color:${p.returned>=p.invested?'var(--green)':'var(--muted)'}">${p.forecast}</div></div><span class="chev">›</span></div>`).join("")
@@ -939,7 +952,7 @@ function vLost(){
     <div class="note plain" style="max-width:none">Записывай каждый отказ, когда клиент хотел, но не сложилось. «Занято» → сигнал докупить единицу (внизу подсветится «перегрето»); «дорого» → подумать над ценой; «не вышел на связь» → потери на отклике. Сумма вверху — оценка упущенной выручки по тарифу.</div>`;
 }
 function lostFields(r){r=r||{};
-  return `<div class="fld"><label>Оборудование</label><select id="l-eq"><option value="">— не указано —</option>${state.equipment.filter(e=>e.status!=="retired").map(e=>`<option value="${e.id}"${r.equipment_id===e.id?' selected':''}>${esc(e.name)}</option>`).join("")}</select></div>
+  return `<div class="fld"><label>Оборудование</label><select id="l-eq"><option value="">— не указано —</option>${state.equipment.filter(e=>e.status!=="retired").map(e=>`<option value="${e.id}"${r.equipment_id===e.id?' selected':''}>${eqLabel(e)}</option>`).join("")}</select></div>
     <div class="two"><div class="fld"><label>Хотел с</label><input type="date" id="l-from" value="${esc(r.want_from||'')}"></div><div class="fld"><label>по</label><input type="date" id="l-to" value="${esc(r.want_to||'')}"></div></div>
     <div class="fld"><label>Причина</label><select id="l-reason">${Object.entries(LOSTR).map(([k,v])=>`<option value="${k}"${(r.reason||'busy')===k?' selected':''}>${v}</option>`).join("")}</select></div>
     <div class="fld"><label>Оценка упущенной суммы, ₽ (пусто — посчитаю по тарифу)</label><input type="number" id="l-est" value="${r.est_price!=null?r.est_price:''}"></div>
@@ -1189,7 +1202,7 @@ function vExp(){
 function expFields(x){return `
     <div class="two"><div class="fld"><label>Дата</label><input type="date" id="x-date" max="${iso(today)}" value="${esc(x.spent_on||iso(today))}"></div><div class="fld"><label>Сумма, ₽</label><input type="number" id="x-amount" value="${x.amount!=null?x.amount:''}"></div></div>
     <div class="fld"><label>Категория</label><select id="x-cat">${Object.entries(EXPCAT).map(([k,v])=>`<option value="${k}" ${x.category===k?'selected':''}>${v}</option>`).join("")}</select></div>
-    <div class="fld"><label>Привязать к оборудованию</label><select id="x-eq"><option value="">— Общие (без привязки) —</option>${state.equipment.map(e=>`<option value="${e.id}" ${x.equipment_id===e.id?'selected':''}>${esc(e.name)}</option>`).join("")}</select><div class="hint" style="font-size:12px;color:var(--faint);margin-top:4px">Если трата относится к конкретной приставке (покупка, аксессуар, ремонт) — выбери её. Реклама и общие расходы — «Общие».</div></div>
+    <div class="fld"><label>Привязать к оборудованию</label><select id="x-eq"><option value="">— Общие (без привязки) —</option>${state.equipment.map(e=>`<option value="${e.id}" ${x.equipment_id===e.id?'selected':''}>${eqLabel(e)}</option>`).join("")}</select><div class="hint" style="font-size:12px;color:var(--faint);margin-top:4px">Если трата относится к конкретной приставке (покупка, аксессуар, ремонт) — выбери её. Реклама и общие расходы — «Общие».</div></div>
     <div class="fld"><label>Заметка</label><input id="x-note" value="${esc(x.note||'')}" placeholder="за что"></div>`;
 }
 function expPayload(){return {spent_on:val("x-date")||iso(today),amount:N(val("x-amount")),category:el("x-cat").value,equipment_id:val("x-eq")||null,note:orNull(val("x-note"))};}
@@ -1375,7 +1388,7 @@ function mNew(presetEq,preClient){
   const eqOptions=(sD,pD,selId)=>{
     const avail=baseEq.filter(e=>!eqBusyInWindow(e.id,sD,pD));
     if(!avail.length)return `<option value="">— на эти даты всё занято —</option>`;
-    return avail.map(e=>`<option value="${e.id}" data-first="${eqFirst(e)}" data-next="${eqNext(e)}" data-dep="${e.deposit}"${(selId?selId===e.id:presetEq===e.id)?' selected':''}>${esc(e.name)} — ${rub(eqFirst(e))}${e.rate_first_day!=null?'→'+rub(eqNext(e)):'/сут'}</option>`).join("");
+    return avail.map(e=>`<option value="${e.id}" data-first="${eqFirst(e)}" data-next="${eqNext(e)}" data-dep="${e.deposit}"${(selId?selId===e.id:presetEq===e.id)?' selected':''}>${eqLabel(e)} — ${rub(eqFirst(e))}${e.rate_first_day!=null?'→'+rub(eqNext(e)):'/сут'}</option>`).join("");
   };
   openM(`<h3>Новый прокат / бронь</h3>
     <div class="fld"><label>Оборудование</label><select id="f-eq">${eqOptions(start0,plan0)}</select></div>
@@ -1617,7 +1630,7 @@ function mService(preEqId){
   if(!units.length){notify("Сначала добавь оборудование",true);return;}
   const eqId=preEqId&&units.find(e=>e.id===preEqId)?preEqId:units[0].id;
   openM(`<h3>Поставить на сервис</h3>
-    <div class="fld"><label>Единица</label><select id="sv-eq">${units.map(e=>`<option value="${e.id}"${e.id===eqId?' selected':''}>${esc(e.name)}</option>`).join("")}</select></div>
+    <div class="fld"><label>Единица</label><select id="sv-eq">${units.map(e=>`<option value="${e.id}"${e.id===eqId?' selected':''}>${eqLabel(e)}</option>`).join("")}</select></div>
     <div class="fld"><label>Что случилось</label><input id="sv-reason" placeholder="замена стиков, чистка…"></div>
     <div class="two"><div class="fld"><label>С даты</label><input type="date" id="sv-start" value="${iso(today)}"></div><div class="fld"><label>На сколько суток</label><input type="number" id="sv-days" value="1" min="1"></div></div>
     <div class="fld"><label>Стоимость ремонта, ₽ (уйдёт в расходы)</label><input type="number" id="sv-cost" value="0"></div>
