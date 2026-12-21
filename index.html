@@ -903,6 +903,7 @@ const EXPCAT={ad:"Реклама",repair:"Ремонт / ТО",purchase:"При�
 function subExpiry(s){if(!s.activated_on)return null;const d=parseLocalDay(s.activated_on);d.setMonth(d.getMonth()+(N(s.months)||12));return d;}
 function subDaysLeft(s){const e=subExpiry(s);if(!e)return null;return Math.round((e-parseLocalDay(iso(today)))/DAY);}
 function subsBlock(){
+  if(dir!=="all"&&dir!=="ps5")return "";
   const list=(state.subs||[]).slice().sort((a,b)=>((subDaysLeft(a))==null?1e9:subDaysLeft(a))-((subDaysLeft(b))==null?1e9:subDaysLeft(b)));
   const rows=list.map(s=>{
     const exp=subExpiry(s),dl=subDaysLeft(s);let badge="";
@@ -916,6 +917,7 @@ function subsBlock(){
     <div class="note plain" style="max-width:none">Дата активации + срок → программа посчитает, когда продлевать, и подсветит, когда останется ≤30 дней.</div></div>`;
 }
 function subReminders(){
+  if(dir!=="all"&&dir!=="ps5")return "";
   const soon=(state.subs||[]).map(s=>({s,dl:subDaysLeft(s)})).filter(x=>x.dl!=null&&x.dl<=30).sort((a,b)=>a.dl-b.dl);
   if(!soon.length)return "";
   const rows=soon.map(({s,dl})=>{
