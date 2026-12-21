@@ -172,6 +172,11 @@ input,select{font-family:inherit;font-size:15px}
 .note.red{background:var(--red-bg);border-color:#F0C9C9;color:#8f2020}
 .note.plain{background:#F4F5F6;border-color:var(--line);color:var(--ink)}
 .mdiv{height:1px;background:var(--line2);margin:14px 0}
+.gearlist{max-height:230px;overflow-y:auto;border:1px solid var(--line);border-radius:10px;padding:4px;background:#FBFBFC}
+.gear-pick{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:8px;cursor:pointer;font-size:14px}
+.gear-pick:hover{background:#F1F2F4}
+.gear-pick input{width:18px;height:18px;flex:none;margin:0}
+.gear-pick.on{background:#FEF3E2}
 .chk{display:flex;gap:8px;align-items:center;margin:4px 0 10px;font-size:14px}
 .chk input{width:auto}
 @media(max-width:640px){.kpis{grid-template-columns:1fr 1fr}.kpi .v{font-size:24px}.wrap{padding:0 12px 80px}}
@@ -243,6 +248,10 @@ const rStart=r=>r.start_at?new Date(r.start_at):parseLocalDay(r.start_date);
 const rPlanEnd=r=>r.plan_return_at?new Date(r.plan_return_at):parseLocalDay(r.plan_return_date);
 const rActualEnd=r=>r.actual_return_at?new Date(r.actual_return_at):(r.actual_return_date?parseLocalDay(r.actual_return_date):null);
 const daysByHours=(a,b)=>Math.max(1,Math.ceil(((new Date(b)-new Date(a))/DAY)-1e-9));
+const rItems=r=>Array.isArray(r.items)?r.items:(r.items?[].concat(r.items):[]);
+const rHasEq=(r,id)=>r.equipment_id===id||rItems(r).indexOf(id)>=0;
+const rCodes=r=>{const ids=rItems(r).length?rItems(r):(r.equipment_id?[r.equipment_id]:[]);return ids.map(id=>{const e=getEq(id);return e?(e.code||e.name):null;}).filter(Boolean);};
+const gearLine=r=>{if(rItems(r).length<=1)return "";const parts=rItems(r).map(id=>{const e=getEq(id);return e?`${gearIcon(e)} ${esc(e.code||e.name)}`:null;}).filter(Boolean);return parts.length?`<div class="s" style="color:var(--faint)">комплект: ${parts.join(" + ")}</div>`:"";};
 const toLocalInput=dt=>dt.getFullYear()+"-"+pad2(dt.getMonth()+1)+"-"+pad2(dt.getDate())+"T"+pad2(dt.getHours())+":"+pad2(dt.getMinutes());
 const dayISO=v=>{const dt=new Date(v);return dt.getFullYear()+"-"+pad2(dt.getMonth()+1)+"-"+pad2(dt.getDate());};
 const fmtDT=v=>{if(!v)return "—";const dt=new Date(v);return pad2(dt.getDate())+"."+pad2(dt.getMonth()+1)+" "+pad2(dt.getHours())+":"+pad2(dt.getMinutes());};
@@ -250,11 +259,46 @@ const fmtDTHuman=v=>{if(!v)return "—";const dt=new Date(v);return dt.toLocaleD
 const GRACE_H=3;/* буфер: сколько часов после срока ещё НЕ считается просрочкой */
 const isOverdue=r=>r.status==="active"&&(rPlanEnd(r).getTime()+GRACE_H*3600000<nowTs());
 /* ==== тарифы: первый / следующий день ==== */
-const rFirst=r=>{const e=getEq(r.equipment_id);return e&&e.rate_first_day!=null?N(e.rate_first_day):N(r.daily_rate);};
-const rNext=r=>{const e=getEq(r.equipment_id);return e&&e.rate_next_day!=null?N(e.rate_next_day):N(r.daily_rate);};
+const rFirst=r=>{if(rItems(r).length>1)return N(r.daily_rate);const e=getEq(r.equipment_id);return e&&e.rate_first_day!=null?N(e.rate_first_day):N(r.daily_rate);};
+const rNext=r=>{if(rItems(r).length>1)return N(r.daily_rate);const e=getEq(r.equipment_id);return e&&e.rate_next_day!=null?N(e.rate_next_day):N(r.daily_rate);};
 const eqFirst=e=>e&&e.rate_first_day!=null?N(e.rate_first_day):N(e&&e.daily_rate);
 const eqNext=e=>e&&e.rate_next_day!=null?N(e.rate_next_day):N(e&&e.daily_rate);
 const priceDays=(first,next,n)=>{n=Math.max(1,n);return N(first)+(n-1)*N(next);};
+function gearType(cat){cat=String(cat||"").toLowerCase();
+  if(/сноуборд/.test(cat))return "board";
+  if(/ботин/.test(cat))return "boots";
+  if(/лыж/.test(cat))return "ski";
+  if(/шлем/.test(cat))return "helmet";
+  if(/маск/.test(cat))return "mask";
+  if(/ski ?pass|карта/.test(cat))return "skipass";
+  return "other";}
+// Прайс v2 снаряжения. items — массив объектов оборудования. delivery: 0/300/600.
+function skiPrice(items,sD,pD,delivery){
+  const nights=daysByHours(sD,pD);
+  let wknd=0,week=0;
+  for(let i=0;i<nights;i++){const wd=new Date(sD.getTime()+i*DAY).getDay();(wd===5||wd===6||wd===0)?wknd++:week++;}
+  const T=items.map(e=>gearType(e.category));
+  const has=t=>T.indexOf(t)>=0;
+  const board=has("board")||has("ski"), boots=has("boots"), helmet=has("helmet"), mask=has("mask"), skipass=has("skipass");
+  let baseWk=0,baseWe=0,accWk=0,accWe=0,label="";
+  if(board&&boots){
+    if(helmet&&mask){baseWk=1500;baseWe=1800;label="Полный комплект (доска/лыжи + ботинки + шлем + маска)";}
+    else{baseWk=1200;baseWe=1400;label="Комплект (доска/лыжи + ботинки)";
+      if(helmet){accWk+=300;accWe+=300;} if(mask){accWk+=300;accWe+=300;}}
+  } else if(board||boots){baseWk=700;baseWe=700;label=board?"Только доска/лыжи":"Только ботинки";
+    if(helmet){accWk+=300;accWe+=300;} if(mask){accWk+=300;accWe+=300;}
+  } else {
+    if(helmet){accWk+=300;accWe+=300;} if(mask){accWk+=300;accWe+=300;}
+    label=(helmet||mask)?"Аксессуары":"—";
+  }
+  const baseSub=baseWk*week+baseWe*wknd, accSub=accWk*week+accWe*wknd, passSub=skipass?100:0;
+  const subtotal=baseSub+accSub+passSub;
+  let disc=0; if(nights>=7)disc=0.20; else if(nights>=3)disc=0.10;
+  const afterDisc=Math.round(subtotal*(1-disc));
+  const freeDelivery=nights>=3; const delFee=delivery?(freeDelivery?0:N(delivery)):0;
+  const total=afterDisc+delFee;
+  return {nights,week,wknd,baseWk,baseWe,accWk,accWe,passSub,subtotal,disc,afterDisc,delFee,freeDelivery,total,label,board,boots,helmet,mask,skipass};
+}
 const kitText=e=>Array.isArray(e&&e.components)&&e.components.length?e.components.map(c=>(c.qty&&c.qty>1?c.qty+"× ":"")+(c.name||"")).join(", "):"";
 const el=id=>document.getElementById(id);
 const val=id=>{const e=el(id);return e?e.value.trim():"";};
@@ -499,7 +543,7 @@ function remindersSection(){
 function bookingRow(r){
   const e=getEq(r.equipment_id),c=getCl(r.client_id);
   const price=r.total_price!=null?r.total_price:priceDays(rFirst(r),rNext(r),plannedDays(r));
-  return `<div class="row"><div class="main"><div class="t">${e?esc(e.name):'—'}${r.contract_number?` <span style="color:var(--faint);font-weight:400">№${r.contract_number}</span>`:''}</div><div class="s">${c?esc(c.full_name):'—'} · ${fmtDT(rStart(r))}→${fmtDT(rPlanEnd(r))} · ${rub(price)}</div></div>
+  return `<div class="row"><div class="main"><div class="t">${gearIcon(e)} ${e?esc(e.name):'—'}${r.contract_number?` <span style="color:var(--faint);font-weight:400">№${r.contract_number}</span>`:''}</div><div class="s">${c?esc(c.full_name):'—'} · ${fmtDT(rStart(r))}→${fmtDT(rPlanEnd(r))} · ${rub(price)}</div>${gearLine(r)}</div>
     <div class="acts"><button class="btn sm" data-activate="${r.id}">Выдать</button><button class="btn ghost sm" data-doc="${r.id}">Договор</button><button class="btn ghost sm" data-extend="${r.id}">Изменить</button><button class="btn icon" data-delr="${r.id}" title="Отменить бронь">✕</button></div></div>`;
 }
 function bookingsSection(){
@@ -578,7 +622,7 @@ function vRent(){
       acts=`<div class="acts"><button class="btn ghost sm" data-doc="${r.id}">Договор</button><button class="btn ghost sm" data-fixdone="${r.id}">Исправить</button><button class="btn ghost sm" data-editno="${r.id}">№ договора</button><button class="btn ghost sm" data-photos="${r.id}">📷${photosOf(r.id).length||''}</button>${scanBtn(r)}</div>`;
       dates=`${fmtDT(rStart(r))}→${fmtDT(rActualEnd(r))}`;
     }
-    return `<div class="row"><div class="main"><div class="t">${e?esc(e.name):'—'}${no}</div><div class="s">${c?esc(c.full_name):'—'} · ${dates}</div></div>
+    return `<div class="row"><div class="main"><div class="t">${gearIcon(e)} ${e?esc(e.name):'—'}${no}</div><div class="s">${c?esc(c.full_name):'—'} · ${dates}</div>${gearLine(r)}</div>
       <div class="r">${right}</div>${acts}<button class="btn icon" data-delr="${r.id}" title="Удалить">✕</button></div>`;}).join("")
     ||`<div class="empty">${mode==="done"?"Закрытых прокатов пока нет.":mode==="booked"?"Броней нет.":"Активных прокатов нет."}</div>`;
   const seg=`<div class="seg"><button class="${mode==='active'?'on':''}" data-rentmode="active">Активные</button><button class="${mode==='booked'?'on':''}" data-rentmode="booked">Брони</button><button class="${mode==='done'?'on':''}" data-rentmode="done">История</button></div>`;
@@ -589,7 +633,7 @@ function vRent(){
 const MONTHS=["январь","февраль","март","апрель","май","июнь","июль","август","сентябрь","октябрь","ноябрь","декабрь"];
 function rentalsOnDay(eqId,dISO){
   const d0=parseLocalDay(dISO),d1=new Date(d0.getTime()+DAY);
-  return state.rentals.filter(r=>r.equipment_id===eqId&&(r.status==="active"||r.status==="booked"||r.status==="done")
+  return state.rentals.filter(r=>rHasEq(r,eqId)&&(r.status==="active"||r.status==="booked"||r.status==="done")
     &&rStart(r)<d1&&(r.status==="done"?(rActualEnd(r)||rPlanEnd(r)):rPlanEnd(r))>=d0);
 }
 function serviceOnDay(eqId,dISO){
@@ -633,7 +677,7 @@ function calTimeline(units){
   const shortName=s=>{const p=String(s||"").split(/\s+/).filter(Boolean);return p.slice(0,2).join(" ")||"—";};
   const barsFor=e=>{
     const out=[];
-    state.rentals.filter(r=>r.equipment_id===e.id&&(r.status==="active"||r.status==="booked"||r.status==="done")).forEach(r=>{
+    state.rentals.filter(r=>rHasEq(r,e.id)&&(r.status==="active"||r.status==="booked"||r.status==="done")).forEach(r=>{
       const s=rStart(r),en=(r.status==="done"?rActualEnd(r):rPlanEnd(r));
       if(!s||!en||en<winStart||s>winEnd)return;
       const cls=r.status==="booked"?"bk":(r.status==="done"?"dn":(isOverdue(r)?"ov":"ac"));
@@ -823,7 +867,7 @@ function mStat(key){
     const units=curEquip().filter(e=>e.status!=="retired");
     const effTo=new Date(Math.min(pr.to.getTime(),today.getTime()+DAY));
     const capPer=Math.max(0,Math.round((effTo-pr.from)/DAY));
-    const rows=units.map(e=>{let busy=0;RR.filter(r=>r.equipment_id===e.id&&r.status!=="canceled").forEach(r=>{const rs=new Date(r.start_date),re=new Date(r.actual_return_date||iso(today));const s=Math.max(rs.getTime(),pr.from.getTime()),en=Math.min(re.getTime(),effTo.getTime());if(en>s)busy+=Math.round((en-s)/DAY);});const pct=capPer?Math.round(busy/capPer*100):0;
+    const rows=units.map(e=>{let busy=0;RR.filter(r=>rHasEq(r,e.id)&&r.status!=="canceled").forEach(r=>{const rs=new Date(r.start_date),re=new Date(r.actual_return_date||iso(today));const s=Math.max(rs.getTime(),pr.from.getTime()),en=Math.min(re.getTime(),effTo.getTime());if(en>s)busy+=Math.round((en-s)/DAY);});const pct=capPer?Math.round(busy/capPer*100):0;
       return `<div class="row"><div class="main"><div class="t">${esc(e.name)}</div><div class="s">${busy} из ${capPer} дней занято</div><div class="bar" style="margin-top:6px"><i style="width:${Math.min(100,pct)}%"></i></div></div><div class="r"><b>${pct}%</b></div></div>`;}).join("")||`<div class="empty">Нет оборудования.</div>`;
     body=`<div class="sbody">${rows}</div><div class="note plain" style="max-width:none">Доля дней, когда единица была занята, от всех дней периода.</div>`;
   } else {closeM();return;}
@@ -1377,10 +1421,11 @@ function clWarnHTML(clId){
 }
 function roundNow(){const dt=new Date();dt.setSeconds(0,0);return dt;}
 function eqBusyInWindow(eqId,s,e,exceptId){
-  return state.rentals.some(r=>r.equipment_id===eqId&&r.id!==exceptId&&(r.status==="booked"||r.status==="active")&&rStart(r)<e&&rPlanEnd(r)>s);
+  return state.rentals.some(r=>rHasEq(r,eqId)&&r.id!==exceptId&&(r.status==="booked"||r.status==="active")&&rStart(r)<e&&rPlanEnd(r)>s);
 }
 const overlapErr=e=>e&&(e.code==="23P01"||/overlap|exclusion|no_overlap|conflicting key/i.test(e.message||""));
 function mNew(presetEq,preClient){
+  if(dir==="active"){return mNewGear(presetEq,preClient);}
   const baseEq=curEquip().filter(e=>e.status!=="retired"&&e.status!=="repair");
   if(!baseEq.length){openM(`<h3>Новый прокат</h3><div class="empty">Нет доступного оборудования.</div><div class="macts"><button class="btn ghost" data-close>Закрыть</button></div>`);return;}
   const start0=roundNow(),plan0=new Date(start0.getTime()+DAY);
@@ -1482,6 +1527,103 @@ async function saveNew(btn){
     if(contractNo!=null)row.contract_number=contractNo;
     const {error}=await sb.from("rentals").insert([row]);
     if(error){if(overlapErr(error)){notify("Пересечение: эти дата и время у единицы заняты.",true);const ex=el("f-extra");if(ex)ex.innerHTML=`<div class="note">Эти даты заняты. Не теряй клиента — зафиксируй спрос:</div><button class="btn ghost" data-logbusy="1" style="width:100%;margin-bottom:8px">📌 Записать как упущенный спрос</button>`;btn.disabled=false;return;}if(/unique|duplicate|23505/i.test(error.message||"")){notify("Этот № договора уже занят",true);btn.disabled=false;return;}throw error;}
+    closeM();await loadAll();render();notify(status==="booked"?"Бронь создана":"Прокат оформлен");
+  }catch(e){notify("Не сохранилось: "+e.message,true);btn.disabled=false;}
+}
+
+/* новый прокат — снаряжение (комплект из кодов) */
+function mNewGear(presetEq,preClient){
+  const start0=roundNow(),plan0=new Date(start0.getTime()+DAY);
+  const nextNo=state.rentals.reduce((m,x)=>Math.max(m,x.contract_number||0),0)+1;
+  const ORD={board:1,ski:2,boots:3,helmet:4,mask:5,skipass:6,other:7};
+  const freeItems=(sD,pD)=>curEquip().filter(e=>e.status!=="retired"&&e.status!=="repair"&&!eqBusyInWindow(e.id,sD,pD))
+    .slice().sort((a,b)=>(ORD[gearType(a.category)]||9)-(ORD[gearType(b.category)]||9));
+  const itemRow=e=>`<label class="gear-pick"><input type="checkbox" class="gi" value="${e.id}" data-cat="${esc(e.category||'')}"${presetEq===e.id?' checked':''}><span>${gearIcon(e)} ${e.code?`<b>${esc(e.code)}</b> `:''}${esc(e.name)}${e.gear_size?` · ${esc(e.gear_size)}`:''}${e.gender?` · ${esc(e.gender)}`:''}</span></label>`;
+  const listHTML=(sD,pD)=>{const its=freeItems(sD,pD);return its.length?its.map(itemRow).join(""):`<div class="empty">На эти даты всё занято.</div>`;};
+  openM(`<h3>Новый прокат / бронь · снаряжение</h3>
+    <div class="fld"><label>Что берёт клиент (отметь всё)</label><div id="f-gear" class="gearlist">${listHTML(start0,plan0)}</div></div>
+    <div class="fld"><label>Клиент</label><select id="f-cl">${state.clients.map(c=>`<option value="${c.id}"${preClient===c.id?' selected':''}>${esc(c.full_name)} · ${esc(c.phone||'')}</option>`).join("")}<option value="new">+ новый клиент…</option></select></div>
+    <div id="cl-warn"></div><div id="newcl"></div>
+    <div class="two"><div class="fld"><label>Выдача (дата и время)</label><input type="datetime-local" id="f-start" value="${toLocalInput(start0)}"></div><div class="fld"><label>Вернуть до (дата и время)</label><input type="datetime-local" id="f-plan" value="${toLocalInput(plan0)}"></div></div>
+    <div style="margin:2px 0 10px"><div class="s" style="margin-bottom:5px;color:var(--muted)">Срок:</div><div id="f-presets" style="display:flex;gap:6px;flex-wrap:wrap">${[1,2,3,4,5,6,7].map(n=>`<button type="button" class="btn ghost sm fdur" data-dur="${n}">${n} сут</button>`).join("")}</div></div>
+    <div class="fld"><label>Доставка</label><select id="f-del"><option value="0">нет / самовывоз</option><option value="300">в одну сторону — 300 ₽</option><option value="600">туда-обратно — 600 ₽</option></select></div>
+    <div class="note plain" id="f-calc" style="margin-bottom:12px"></div>
+    <div class="two"><div class="fld"><label>Сумма аренды, ₽</label><input type="number" id="f-total" value=""></div><div class="fld"><label>Залог, ₽</label><input type="number" id="f-dep" value=""></div></div>
+    <div class="fld"><label>Предоплата, ₽ <span style="color:var(--faint);font-weight:400">(= сумме, клиент платит вперёд)</span></label><input type="number" id="f-pre" value=""></div>
+    <div class="fld"><label>№ договора <span style="color:var(--faint);font-weight:400">(при выдаче можно поменять)</span></label><input type="number" id="f-no" value="${nextNo}"></div>
+    <div id="f-extra"></div>
+    <div class="macts"><button class="btn ghost" data-close>Отмена</button><button class="btn amber" data-savenewgear>Оформить</button></div>`);
+  const checked=()=>Array.from(document.querySelectorAll(".gi:checked")).map(c=>getEq(c.value)).filter(Boolean);
+  const autoT=()=>{const t=el("f-total");return t.value===""||t.dataset.auto!=="0";};
+  const syncPre=()=>{const p=el("f-pre");if(p&&p.dataset.auto!=="0")p.value=el("f-total").value;};
+  const syncDep=items=>{const f=el("f-dep");if(!f||f.dataset.auto==="0")return;const id=el("f-cl").value;let green=false;if(id&&id!=="new"){const c=getCl(id);if(c&&clientTier(c).k==="green")green=true;}
+    let dep=0;if(items.length){const kit=items.length>1||["board","ski"].indexOf(gearType(items[0].category))>=0;dep=kit?5000:items.reduce((s,e)=>s+N(e.deposit),0);}f.value=green?0:dep;};
+  const recalc=()=>{
+    const sdt=val("f-start"),pdt=val("f-plan"),box=el("f-calc"),items=checked();
+    document.querySelectorAll(".gear-pick").forEach(l=>l.classList.toggle("on",l.querySelector(".gi").checked));
+    if(!sdt||!pdt){box.textContent="Укажи даты.";box.className="note red";return;}
+    const sD=new Date(sdt),pD=new Date(pdt);
+    if(pD<=sD){box.textContent="Возврат должен быть позже выдачи.";box.className="note red";if(autoT())el("f-total").value="";return;}
+    if(!items.length){box.textContent="Отметь, что берёт клиент.";box.className="note plain";if(autoT())el("f-total").value="";return;}
+    const p=skiPrice(items,sD,pD,+(val("f-del")||"0")),booked=sD>new Date(Date.now()+120000);
+    let L=[`<b>${p.label}</b> · ${p.nights} ${_plur(p.nights,'сутки','суток','суток')} (${p.week} будни, ${p.wknd} вых.)`,
+      `Снаряжение: ${rub(p.subtotal)}${p.disc?` − ${Math.round(p.disc*100)}% = <b>${rub(p.afterDisc)}</b>`:''}`];
+    if(val("f-del")&&val("f-del")!=="0")L.push(`Доставка: ${p.delFee?rub(p.delFee):'бесплатно (от 3 суток)'}`);
+    L.push(`Итого: <b>${rub(p.total)}</b> · создаётся как <b>${booked?'БРОНЬ':'ВЫДАЧА сейчас'}</b>`);
+    box.className="note plain";box.innerHTML=L.join("<br>");
+    if(autoT())el("f-total").value=p.total;
+    syncPre();syncDep(items);
+  };
+  let durDays=1;
+  const setPlan=()=>{const sdt=val("f-start");if(!sdt)return;const sD=new Date(sdt);if(isNaN(sD))return;el("f-plan").value=toLocalInput(new Date(sD.getTime()+durDays*DAY));};
+  const hiPresets=()=>document.querySelectorAll(".fdur").forEach(b=>b.classList.toggle("on",+b.dataset.dur===durDays));
+  const refreshList=()=>{const sdt=val("f-start"),pdt=val("f-plan");if(sdt&&pdt){const sD=new Date(sdt),pD=new Date(pdt);if(!isNaN(sD)&&!isNaN(pD)&&pD>sD){const keep=new Set(checked().map(e=>e.id));el("f-gear").innerHTML=listHTML(sD,pD);document.querySelectorAll(".gi").forEach(c=>{if(keep.has(c.value))c.checked=true;});}}recalc();};
+  el("f-gear").addEventListener("change",recalc);
+  el("f-del").addEventListener("change",recalc);
+  el("f-total").addEventListener("input",()=>{el("f-total").dataset.auto="0";syncPre();});
+  el("f-pre").addEventListener("input",()=>{el("f-pre").dataset.auto="0";});
+  el("f-dep").addEventListener("input",()=>{el("f-dep").dataset.auto="0";});
+  document.querySelectorAll(".fdur").forEach(b=>b.addEventListener("click",()=>{durDays=+b.dataset.dur;setPlan();hiPresets();refreshList();}));
+  el("f-start").addEventListener("input",()=>{setPlan();hiPresets();refreshList();});
+  el("f-plan").addEventListener("input",()=>{const sdt=val("f-start"),pdt=val("f-plan");if(sdt&&pdt){const d=Math.round((new Date(pdt)-new Date(sdt))/DAY);if(d>=1)durDays=d;}hiPresets();refreshList();});
+  const cs=el("f-cl");
+  const upd=()=>{let w=clWarnHTML(cs.value);const id=cs.value;if(id&&id!=="new"){const c=getCl(id);if(c&&clientTier(c).k==="green")w+=`<div class="note plain">✅ Постоянный клиент — залог можно не брать, ставлю 0.</div>`;}el("cl-warn").innerHTML=w;
+    el("newcl").innerHTML=cs.value==="new"?`<div class="two"><div class="fld"><label>Имя клиента</label><input id="nc-name" placeholder="ФИО"></div><div class="fld"><label>Телефон</label><input id="nc-phone" data-phone="1" inputmode="tel" placeholder="+7 (___) ___-__-__"></div></div><div class="note plain">Паспорт для договора — во вкладке «Клиенты».</div>`:"";recalc();};
+  cs.addEventListener("change",upd);
+  hiPresets();upd();recalc();
+}
+async function saveNewGear(btn){
+  btn.disabled=true;
+  try{
+    let clId=el("f-cl").value;
+    const sdt=val("f-start"),pdt=val("f-plan");
+    if(!sdt||!pdt){notify("Укажи даты",true);btn.disabled=false;return;}
+    const sD=new Date(sdt),pD=new Date(pdt);
+    if(pD<=sD){notify("Возврат должен быть позже выдачи",true);btn.disabled=false;return;}
+    const ids=Array.from(document.querySelectorAll(".gi:checked")).map(c=>c.value);
+    if(!ids.length){notify("Отметь, что берёт клиент",true);btn.disabled=false;return;}
+    for(const id of ids){if(eqBusyInWindow(id,sD,pD)){const e=getEq(id);notify((e?e.code||e.name:"Позиция")+": занято на эти даты",true);btn.disabled=false;return;}}
+    if(clId==="new"){
+      const ph=orNull(val("nc-phone")),name=capName(val("nc-name"))||ph||"Без имени";
+      const {data,error}=await sb.from("clients").insert([{full_name:name,phone:ph}]).select();
+      if(error)throw error;clId=data[0].id;
+    }
+    const items=ids.map(getEq);
+    const lead=items.find(e=>["board","ski"].indexOf(gearType(e.category))>=0)||items[0];
+    const nights=daysByHours(sD,pD),total=N(val("f-total"));
+    const status=sD>new Date(Date.now()+120000)?"booked":"active";
+    const noRaw=val("f-no");let contractNo=null;
+    if(noRaw!==""){contractNo=parseInt(noRaw,10);
+      if(!Number.isFinite(contractNo)||contractNo<1){notify("№ договора должен быть целым положительным",true);btn.disabled=false;return;}
+      if(state.rentals.some(x=>x.contract_number===contractNo)){notify("№"+contractNo+" уже занят",true);btn.disabled=false;return;}}
+    const row={equipment_id:lead.id,items:ids.length>1?ids:null,client_id:clId,
+      start_at:sD.toISOString(),plan_return_at:pD.toISOString(),
+      start_date:dayISO(sD),plan_return_date:dayISO(pD),
+      daily_rate:Math.round(total/Math.max(1,nights)),total_price:total,
+      deposit:N(val("f-dep")),prepaid:N(val("f-pre")),status};
+    if(contractNo!=null)row.contract_number=contractNo;
+    const {error}=await sb.from("rentals").insert([row]);
+    if(error){if(overlapErr(error)){notify("Пересечение: даты заняты.",true);btn.disabled=false;return;}if(/unique|duplicate|23505/i.test(error.message||"")){notify("Этот № договора уже занят",true);btn.disabled=false;return;}throw error;}
     closeM();await loadAll();render();notify(status==="booked"?"Бронь создана":"Прокат оформлен");
   }catch(e){notify("Не сохранилось: "+e.message,true);btn.disabled=false;}
 }
@@ -1838,7 +1980,7 @@ async function saveInsights(id){
 
 /* ==== события ==== */
 document.addEventListener("click",e=>{
-  const b=e.target.closest("[data-stat],[data-dir],[data-tab],[data-new],[data-return],[data-doc],[data-docmode],[data-delr],[data-hist],[data-period],[data-addeq],[data-editeq],[data-saveeqedit],[data-retireeq],[data-deleq],[data-blank],[data-addcl],[data-editcl],[data-savecledit],[data-delcl],[data-addexp],[data-editexp],[data-saveexp],[data-saveexpedit],[data-delexp],[data-photos],[data-delphoto],[data-backup],[data-savenew],[data-savereturn],[data-saveeq],[data-savecl],[data-extend],[data-saveext],[data-extquick],[data-editno],[data-saveno],[data-fixdone],[data-savefix],[data-reopen],[data-service],[data-saveservice],[data-delservice],[data-remindcl],[data-newrent],[data-opencl],[data-checkcl],[data-rentmode],[data-activate],[data-calnav],[data-calday],[data-caleqpick],[data-calnamew],[data-freedates],[data-chatins],[data-runins],[data-saveins],[data-addlost],[data-savelost],[data-editlost],[data-dellost],[data-logbusy],[data-remind-copy],[data-remind-sign],[data-expview],[data-expgroup],[data-scans],[data-delscan],[data-addsub],[data-editsub],[data-savesub],[data-savesubedit],[data-delsub],[data-addplan],[data-editplan],[data-saveplan],[data-saveplanedit],[data-delplan],[data-planfor],[data-addgoal],[data-editgoal],[data-savegoal],[data-savegoaledit],[data-delgoal],[data-close]");
+  const b=e.target.closest("[data-stat],[data-dir],[data-tab],[data-new],[data-return],[data-doc],[data-docmode],[data-delr],[data-hist],[data-period],[data-addeq],[data-editeq],[data-saveeqedit],[data-retireeq],[data-deleq],[data-blank],[data-addcl],[data-editcl],[data-savecledit],[data-delcl],[data-addexp],[data-editexp],[data-saveexp],[data-saveexpedit],[data-delexp],[data-photos],[data-delphoto],[data-backup],[data-savenew],[data-savenewgear],[data-savereturn],[data-saveeq],[data-savecl],[data-extend],[data-saveext],[data-extquick],[data-editno],[data-saveno],[data-fixdone],[data-savefix],[data-reopen],[data-service],[data-saveservice],[data-delservice],[data-remindcl],[data-newrent],[data-opencl],[data-checkcl],[data-rentmode],[data-activate],[data-calnav],[data-calday],[data-caleqpick],[data-calnamew],[data-freedates],[data-chatins],[data-runins],[data-saveins],[data-addlost],[data-savelost],[data-editlost],[data-dellost],[data-logbusy],[data-remind-copy],[data-remind-sign],[data-expview],[data-expgroup],[data-scans],[data-delscan],[data-addsub],[data-editsub],[data-savesub],[data-savesubedit],[data-delsub],[data-addplan],[data-editplan],[data-saveplan],[data-saveplanedit],[data-delplan],[data-planfor],[data-addgoal],[data-editgoal],[data-savegoal],[data-savegoaledit],[data-delgoal],[data-close]");
   if(!b)return;const D=b.dataset;
   if(D.stat){mStat(D.stat);}
   else if(D.dir){dir=D.dir;try{localStorage.setItem("dir",dir);}catch(e){}calEq="all";render();}
@@ -1903,6 +2045,7 @@ document.addEventListener("click",e=>{
   else if(D.scans)mScans(D.scans);
   else if(D.delscan)delScan(D.delscan);
   else if(D.backup){closeM();D.backup==="data"?backupData():D.backup==="csv"?exportRentalsCSV():backupFull();}
+  else if(D.savenewgear!=null)saveNewGear(b);
   else if(D.savenew!=null)saveNew(b);
   else if(D.savereturn)saveReturn(D.savereturn,b);
   else if(D.saveeq!=null)saveEq(b);
