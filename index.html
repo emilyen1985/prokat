@@ -1018,7 +1018,26 @@ function vRoi(){
 }
 
 /* ==== упущенный спрос ==== */
-const LOSTR={busy:"Занято",price:"Дорого",no_reply:"Не вышел на связь",changed:"Передумал",other:"Другое"};
+const LOSTR={busy:"Занято",nosize:"Нет размера",price:"Дорого",no_reply:"Не вышел на связь",changed:"Передумал",other:"Другое"};
+function demandBlock(){
+  const list=(dir==="all"?state.lost:state.lost.filter(r=>!r.equipment_id||dOK(getEq(r.equipment_id)))).slice();
+  const totalLost=list.reduce((s,r)=>s+lostEst(r),0);
+  const byEq={};list.forEach(r=>{const k=r.equipment_id||"—";(byEq[k]=byEq[k]||{busy:0,n:0});byEq[k].n++;if(r.reason==="busy")byEq[k].busy++;});
+  const toBuy=[];
+  Object.entries(byEq).forEach(([k,v])=>{if(k!=="—"&&v.busy>=3){const e=getEq(k);if(e)toBuy.push(`Докупить ещё «${esc(e.name)}» — ${v.busy} отказов «занято»`);}});
+  const nosize=list.filter(r=>r.reason==="nosize");
+  if(nosize.length){const needs=[...new Set(nosize.map(r=>((r.note||"")||((getEq(r.equipment_id)||{}).name||"размер")).trim()).filter(Boolean))];toBuy.push(`Докупить размеры: ${needs.map(esc).join(", ")} — ${nosize.length} отказ${_plur(nosize.length,'','а','ов')}`);}
+  const byR={};list.forEach(r=>byR[r.reason]=(byR[r.reason]||0)+1);
+  const reasonLine=Object.keys(LOSTR).filter(k=>byR[k]).map(k=>`${LOSTR[k]}: ${byR[k]}`).join(" · ")||"—";
+  const recent=list.slice(0,6).map(r=>{const e=getEq(r.equipment_id);return `<div class="row clk" data-editlost="${r.id}"><div class="main"><div class="t">${e?esc(e.name):'Без привязки'} <span style="color:var(--faint);font-weight:400">${LOSTR[r.reason]||esc(r.reason)}</span></div><div class="s">${r.want_from?fmtDate(r.want_from):'—'}${r.want_to?'–'+fmtDate(r.want_to):''}${r.note?' · '+esc(r.note):''}</div></div><div class="r"><div class="s num">${lostEst(r)?rub(lostEst(r)):''}</div></div><span class="chev">›</span></div>`;}).join("");
+  return `<div class="section"><div class="shead"><h2>Отказы и что докупать</h2><div class="sp"></div><button class="btn amber sm" data-addlost="1">+ Записать отказ</button></div>
+    <div class="kpis" style="grid-template-columns:1fr 1fr;margin:0 16px 10px">
+      <div class="kpi"><div class="lab">Отказов записано</div><div class="v num">${list.length}</div></div>
+      <div class="kpi ${totalLost>0?'alert':''}"><div class="lab">Упущено ≈</div><div class="v num">${rub(totalLost)}</div></div></div>
+    ${toBuy.length?`<div style="padding:0 16px 10px">${toBuy.map(t=>`<div class="note">🛒 ${t}</div>`).join("")}</div>`:`<div style="padding:0 16px 10px"><div class="note plain">Пока нечего докупать по спросу — записывай отказы, подскажу.</div></div>`}
+    <div class="sbody">${recent||'<div class="empty">Отказов пока нет.</div>'}</div>
+    <div style="padding:8px 16px 12px;font-size:12px;color:var(--faint)">По причинам: ${reasonLine}. «Занято» ≥3 по одной вещи → докупить вторую; «Нет размера» → в заметке пиши нужный размер/рост, подскажу что докупить.</div></div>`;
+}
 function lostEst(r){
   if(r.est_price!=null)return N(r.est_price);
   const e=getEq(r.equipment_id);
@@ -1218,6 +1237,7 @@ function vPlan(){
   return `<div class="section"><div class="shead"><h2>Бюджет-прогноз</h2></div><div style="padding:6px 16px 14px">${fc}
       <div class="s" style="color:var(--faint);margin-top:8px">Прогноз: средний доход от прокатов × месяцы минус запланированные расходы. Это оценка, а не гарантия.</div></div></div>
     ${serviceHints()}
+    ${demandBlock()}
     <div class="section"><div class="shead"><h2>Цели</h2><div class="sp"></div><button class="btn amber sm" data-addgoal="1">+ Цель</button></div><div class="sbody">${goals}</div></div>
     <div class="section"><div class="shead"><h2>Стратегический план</h2><div class="sp"></div><button class="btn amber sm" data-addplan="1">+ План</button></div><div class="sbody">${planRows}</div></div>
     <div class="note plain" style="max-width:none">Планируй заранее: обслуживание, покупку новой консоли, списание/продажу старой. Ближайшие и просроченные планы подсвечиваются.</div>`;
