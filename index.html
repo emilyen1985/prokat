@@ -1979,18 +1979,21 @@ window.eqPhotoPreview=function(url){const prev=el("e-photo-prev");if(!prev)retur
   if(/drive\.google\.com/.test(url)){prev.innerHTML='<span class="s" style="color:#b45309">⚠ Ссылка на Google Drive как фото не подойдёт — нажми «📷 Снять / выбрать».</span>';return;}
   prev.innerHTML='<img src="'+url.replace(/"/g,"&quot;")+'" style="width:84px;height:84px;object-fit:cover;border-radius:10px;border:1px solid var(--line)" onerror="this.outerHTML=\'<span class=&quot;s&quot; style=&quot;color:#b45309&quot;>⚠ По ссылке нет картинки\'">';};
 window.uploadEqPhoto=async function(input){
-  const f=input.files&&input.files[0];if(!f)return;
-  const prev=el("e-photo-prev");if(prev)prev.innerHTML='<span class="s" style="color:var(--muted)">Загрузка…</span>';
+  const prev=el("e-photo-prev");
+  const err=t=>{if(prev)prev.innerHTML='<span class="s" style="color:#b42318">⚠ '+String(t).replace(/</g,"&lt;")+'</span>';notify("Фото: "+t,true);};
   try{
+    const f=input.files&&input.files[0];if(!f){return;}
+    if(prev)prev.innerHTML='<span class="s" style="color:var(--muted)">Загрузка…</span>';
+    try{const ses=await sb.auth.getSession();if(!ses||!ses.data||!ses.data.session){err("нет входа в систему — выйди и войди заново");return;}}catch(_){}
     const ext=((f.name.split(".").pop()||"jpg").toLowerCase().replace(/[^a-z0-9]/g,""))||"jpg";
     const path="main/"+Date.now()+"-"+Math.random().toString(36).slice(2,8)+"."+ext;
     const up=await sb.storage.from("equipment-photos").upload(path,f,{upsert:true,contentType:f.type||"image/jpeg"});
-    if(up.error)throw up.error;
+    if(up&&up.error){err(up.error.message||JSON.stringify(up.error));return;}
     const url=sb.storage.from("equipment-photos").getPublicUrl(path).data.publicUrl;
     el("e-photo").value=url;
-    if(prev)prev.innerHTML='<img src="'+url+'" style="width:84px;height:84px;object-fit:cover;border-radius:10px;border:1px solid var(--line)">';
+    if(prev)prev.innerHTML='<img src="'+url.replace(/"/g,"&quot;")+'" style="width:84px;height:84px;object-fit:cover;border-radius:10px;border:1px solid var(--line)"> <span class="s" style="color:var(--green)">✓ загружено, нажми «Сохранить»</span>';
     notify("Фото загружено");
-  }catch(e){notify("Фото не загрузилось: "+e.message,true);if(prev)prev.innerHTML="";}
+  }catch(e){err((e&&e.message)||String(e));}
 };
 function eqPayload(){const rf=val("e-rfirst"),rn=val("e-rnext");return {name:val("e-name"),category:orNull(val("e-cat")),inv_number:orNull(val("e-inv")),serial_number:orNull(val("e-serial")),seal_number:orNull(val("e-seal")),purchase_price:N(val("e-price")),daily_rate:N(val("e-rate")),rate_first_day:rf===""?null:N(rf),rate_next_day:rn===""?null:N(rn),deposit:N(val("e-dep")),direction:el("e-dir")?el("e-dir").value:null,code:orNull(val("e-code")),gear_size:orNull(val("e-size")),gender:el("e-gender")&&el("e-gender").value?el("e-gender").value:null,drive_url:orNull(val("e-drive")),notes:orNull(val("e-notes")),photo_url:orNull(val("e-photo")),replace_value:val("e-replace")===""?null:N(val("e-replace")),components:parseComponents(el("e-comp")?el("e-comp").value:"")};}
 function mAddEq(){openM(`<h3>Добавить оборудование</h3>${eqFields({})}<div class="macts"><button class="btn ghost" data-close>Отмена</button><button class="btn amber" data-saveeq>Добавить</button></div>`);}
