@@ -496,7 +496,7 @@ function openContract(id,mode){
   const toolItems=ids.map(getEq).filter(Boolean);
   const GEARTYPES=["board","ski","sboots","lboots","helmet","mask","skipass"];
   const isGear=toolItems.some(it=>GEARTYPES.indexOf(gearType(it.category))>=0)||(e&&e.direction==="active");
-  const tools=toolItems.map(it=>({name:it.name,code:it.code||"",size:it.gear_size||"",serial:it.serial_number||"",components:Array.isArray(it.components)?it.components:[],val:(+it.purchase_price>0?it.purchase_price:it.deposit)||""}));
+  const tools=toolItems.map(it=>({name:it.name,code:it.code||"",size:it.gear_size||"",serial:it.serial_number||"",components:Array.isArray(it.components)?it.components:[],val:(+it.replace_value>0?it.replace_value:(+it.purchase_price>0?it.purchase_price:it.deposit))||""}));
   const payload={
     ddate:iso(today),docmode:mode,kind:isGear?"gear":"ps5",
     contract_no:r.contract_number||null,
@@ -515,7 +515,7 @@ function openBlank(eqId){
   const payload={
     ddate:null,docmode:"full",blank:true,contract_no:null,kind:isGear?"gear":"ps5",
     c:{},
-    tools:[{name:e.name,code:e.code||"",size:e.gear_size||"",kit:kitText(e),serial:e.serial_number||"",components:Array.isArray(e.components)?e.components:[],val:(+e.purchase_price>0?e.purchase_price:e.deposit)||""}],
+    tools:[{name:e.name,code:e.code||"",size:e.gear_size||"",kit:kitText(e),serial:e.serial_number||"",components:Array.isArray(e.components)?e.components:[],val:(+e.replace_value>0?e.replace_value:(+e.purchase_price>0?e.purchase_price:e.deposit))||""}],
     terms:{rateFirst:eqFirst(e),rateNext:eqNext(e),deposit:e.deposit}
   };
   const url=CONTRACT_PAGE+"#data="+encodeURIComponent(JSON.stringify(payload));
@@ -1578,14 +1578,20 @@ function mNewGear(presetEq,preClient){
   const start0=roundNow(),plan0=new Date(start0.getTime()+DAY);
   const nextNo=state.rentals.reduce((m,x)=>Math.max(m,x.contract_number||0),0)+1;
   const GROUPS=[["board","🏂 Сноуборды"],["ski","🎿 Лыжи"],["sboots","🥾 Ботинки сноуб."],["lboots","🥾 Ботинки лыжн."],["helmet","⛑️ Шлемы"],["mask","🥽 Маски"],["skipass","🎟️ Прочее"]];
+  let gFilter="all";
+  const picked=new Set(presetEq?[presetEq]:[]);
+  const gMatch=e=>gFilter==="all"||!e.gender||e.gender===gFilter;
+  const gCol=g=>g==="жен"?"#be185d":(g==="дет"?"#0369a1":"#1d4ed8");
   const freeItems=(sD,pD)=>curEquip().filter(e=>e.status!=="retired"&&e.status!=="repair"&&!eqBusyInWindow(e.id,sD,pD));
-  const itemRow=e=>`<label class="gear-pick"><input type="checkbox" class="gi" value="${e.id}" data-cat="${esc(e.category||'')}"${presetEq===e.id?' checked':''}><span>${gearIcon(e)} ${e.code?`<b>${esc(e.code)}</b> `:''}${esc(e.name)}${e.gear_size?` · ${esc(e.gear_size)}`:''}${e.gender?` · ${esc(e.gender)}`:''}</span></label>`;
-  const listHTML=(sD,pD)=>{const its=freeItems(sD,pD);if(!its.length)return `<div class="empty">На эти даты всё занято.</div>`;
+  const itemRow=e=>`<label class="gear-pick"><input type="checkbox" class="gi" value="${e.id}" data-cat="${esc(e.category||'')}"${picked.has(e.id)?' checked':''}><span>${gearIcon(e)} ${e.code?`<b>${esc(e.code)}</b> `:''}${esc(e.name)}${e.gear_size?` · ${esc(e.gear_size)}`:''}${e.gender?` · <b style="color:${gCol(e.gender)}">${esc(e.gender)}</b>`:''}</span></label>`;
+  const listHTML=(sD,pD)=>{const its=freeItems(sD,pD).filter(e=>gMatch(e)||picked.has(e.id));if(!its.length)return `<div class="empty">Нет подходящих позиций${gFilter!=="all"?" под фильтр":""}.</div>`;
     const by={};its.forEach(e=>{let t=gearType(e.category);if(t==="other")t="skipass";(by[t]=by[t]||[]).push(e);});
     return GROUPS.filter(([k])=>by[k]&&by[k].length).map(([k,title])=>`<details open class="gspoiler"><summary>${title}<span class="gcount">${by[k].length}</span></summary>${by[k].map(itemRow).join("")}</details>`).join("");};
   openM(`<h3>Новый прокат / бронь · снаряжение</h3>
     ${priceHintHTML(false,"active")}
-    <div class="fld"><label>Что берёт клиент (отметь всё)</label><div id="f-gear" class="gearlist">${listHTML(start0,plan0)}</div></div>
+    <div class="fld"><label>Что берёт клиент (отметь всё)</label>
+      <div id="g-filter" style="display:flex;gap:6px;margin:0 2px 8px">${[["all","Все"],["муж","Муж"],["жен","Жен"],["дет","Дет"]].map(([k,l])=>`<button type="button" class="btn ghost sm gfilt" data-g="${k}">${l}</button>`).join("")}</div>
+      <div id="f-gear" class="gearlist">${listHTML(start0,plan0)}</div></div>
     <div class="fld"><label>Клиент</label><select id="f-cl">${state.clients.map(c=>`<option value="${c.id}"${preClient===c.id?' selected':''}>${esc(c.full_name)} · ${esc(c.phone||'')}</option>`).join("")}<option value="new">+ новый клиент…</option></select></div>
     <div id="cl-warn"></div><div id="newcl"></div>
     <div class="two"><div class="fld"><label>Выдача (дата и время)</label><input type="datetime-local" id="f-start" value="${toLocalInput(start0)}"></div><div class="fld"><label>Вернуть до (дата и время)</label><input type="datetime-local" id="f-plan" value="${toLocalInput(plan0)}"></div></div>
@@ -1597,7 +1603,7 @@ function mNewGear(presetEq,preClient){
     <div class="fld"><label>№ договора <span style="color:var(--faint);font-weight:400">(при выдаче можно поменять)</span></label><input type="number" id="f-no" value="${nextNo}"></div>
     <div id="f-extra"></div>
     <div class="macts"><button class="btn ghost" data-close>Отмена</button><button class="btn amber" data-savenewgear>Оформить</button></div>`);
-  const checked=()=>Array.from(document.querySelectorAll(".gi:checked")).map(c=>getEq(c.value)).filter(Boolean);
+  const checked=()=>[...picked].map(getEq).filter(Boolean);
   const autoT=()=>{const t=el("f-total");return t.value===""||t.dataset.auto!=="0";};
   const syncPre=()=>{const p=el("f-pre");if(p&&p.dataset.auto!=="0")p.value=el("f-total").value;};
   const syncDep=items=>{const f=el("f-dep");if(!f||f.dataset.auto==="0")return;const id=el("f-cl").value;let green=false;if(id&&id!=="new"){const c=getCl(id);if(c&&clientTier(c).k==="green")green=true;}
@@ -1624,8 +1630,11 @@ function mNewGear(presetEq,preClient){
   let durDays=1;
   const setPlan=()=>{const sdt=val("f-start");if(!sdt)return;const sD=new Date(sdt);if(isNaN(sD))return;el("f-plan").value=toLocalInput(new Date(sD.getTime()+durDays*DAY));};
   const hiPresets=()=>document.querySelectorAll(".fdur").forEach(b=>b.classList.toggle("on",+b.dataset.dur===durDays));
-  const refreshList=()=>{const sdt=val("f-start"),pdt=val("f-plan");if(sdt&&pdt){const sD=new Date(sdt),pD=new Date(pdt);if(!isNaN(sD)&&!isNaN(pD)&&pD>sD){const keep=new Set(checked().map(e=>e.id));el("f-gear").innerHTML=listHTML(sD,pD);document.querySelectorAll(".gi").forEach(c=>{if(keep.has(c.value))c.checked=true;});}}recalc();};
-  el("f-gear").addEventListener("change",recalc);
+  const renderList=()=>{const sdt=val("f-start"),pdt=val("f-plan");if(sdt&&pdt){const sD=new Date(sdt),pD=new Date(pdt);if(!isNaN(sD)&&!isNaN(pD)&&pD>sD){const free=new Set(freeItems(sD,pD).map(e=>e.id));[...picked].forEach(id=>{if(!free.has(id))picked.delete(id);});el("f-gear").innerHTML=listHTML(sD,pD);}}};
+  const refreshList=()=>{renderList();recalc();};
+  el("f-gear").addEventListener("change",ev=>{const cb=ev.target;if(cb&&cb.classList&&cb.classList.contains("gi")){cb.checked?picked.add(cb.value):picked.delete(cb.value);}recalc();});
+  const hiFilt=()=>document.querySelectorAll(".gfilt").forEach(b=>b.classList.toggle("on",b.dataset.g===gFilter));
+  document.querySelectorAll(".gfilt").forEach(b=>b.addEventListener("click",()=>{gFilter=b.dataset.g;hiFilt();renderList();recalc();}));
   el("f-del").addEventListener("change",recalc);
   el("f-total").addEventListener("input",()=>{el("f-total").dataset.auto="0";syncPre();recalc();});
   el("f-pre").addEventListener("input",()=>{el("f-pre").dataset.auto="0";});
@@ -1637,7 +1646,7 @@ function mNewGear(presetEq,preClient){
   const upd=()=>{let w=clWarnHTML(cs.value);const id=cs.value;if(id&&id!=="new"){const c=getCl(id);if(c&&clientTier(c).k==="green")w+=`<div class="note plain">✅ Постоянный клиент — залог можно не брать, ставлю 0.</div>`;}el("cl-warn").innerHTML=w;
     el("newcl").innerHTML=cs.value==="new"?`<div class="two"><div class="fld"><label>Имя клиента</label><input id="nc-name" placeholder="ФИО"></div><div class="fld"><label>Телефон</label><input id="nc-phone" data-phone="1" inputmode="tel" placeholder="+7 (___) ___-__-__"></div></div><div class="note plain">Паспорт для договора — во вкладке «Клиенты».</div>`:"";recalc();};
   cs.addEventListener("change",upd);
-  hiPresets();upd();recalc();
+  hiPresets();hiFilt();upd();recalc();
 }
 async function saveNewGear(btn){
   btn.disabled=true;
@@ -1893,10 +1902,11 @@ function eqFields(e){return `
     <div class="two"><div class="fld"><label>Код (СН-01, ГЛ-01…)</label><input id="e-code" value="${esc(e.code||'')}" placeholder="напр. СН-01"></div><div class="fld"><label>Размер</label><input id="e-size" value="${esc(e.gear_size||'')}" placeholder="напр. 155 / 41 / L"></div></div>
     <div class="two"><div class="fld"><label>Пол</label><select id="e-gender"><option value="">—</option>${["муж","жен","дет"].map(g=>`<option value="${g}"${e.gender===g?' selected':''}>${g}</option>`).join("")}</select></div><div class="fld"><label>Главное фото (ссылка на картинку)</label><input id="e-photo" value="${esc(e.photo_url||'')}" placeholder="https://…"></div></div>
     <div class="fld"><label>Папка Drive (фото вещи)</label><input id="e-drive" value="${esc(e.drive_url||'')}" placeholder="https://drive.google.com/…"></div>
+    <div class="fld"><label>Стоимость возмещения (рыночная), ₽ <span style="color:var(--faint);font-weight:400">— для Приложения 2 договора при утрате</span></label><input type="number" id="e-replace" value="${e.replace_value!=null?e.replace_value:''}" placeholder="напр. 15000"></div>
     <div class="fld"><label>Заметки / состояние</label><input id="e-notes" value="${esc(e.notes||'')}" placeholder="напр. трещина — проверить до сдачи"></div>
     <div class="fld"><label>Комплект (по одной позиции в строке; «2× Геймпад» — с количеством; серийник — через «|» после названия)</label><textarea id="e-comp" rows="5" style="width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:#FBFBFC;font-family:inherit;font-size:15px;resize:vertical" placeholder="Геймпад DualSense белый | AB1234567890&#10;Геймпад хаки | CD0987654321&#10;Кабель HDMI&#10;2× Кабель USB-C">${esc(compToText(e.components))}</textarea></div>`;
 }
-function eqPayload(){const rf=val("e-rfirst"),rn=val("e-rnext");return {name:val("e-name"),category:orNull(val("e-cat")),inv_number:orNull(val("e-inv")),serial_number:orNull(val("e-serial")),seal_number:orNull(val("e-seal")),purchase_price:N(val("e-price")),daily_rate:N(val("e-rate")),rate_first_day:rf===""?null:N(rf),rate_next_day:rn===""?null:N(rn),deposit:N(val("e-dep")),direction:el("e-dir")?el("e-dir").value:null,code:orNull(val("e-code")),gear_size:orNull(val("e-size")),gender:el("e-gender")&&el("e-gender").value?el("e-gender").value:null,drive_url:orNull(val("e-drive")),notes:orNull(val("e-notes")),photo_url:orNull(val("e-photo")),components:parseComponents(el("e-comp")?el("e-comp").value:"")};}
+function eqPayload(){const rf=val("e-rfirst"),rn=val("e-rnext");return {name:val("e-name"),category:orNull(val("e-cat")),inv_number:orNull(val("e-inv")),serial_number:orNull(val("e-serial")),seal_number:orNull(val("e-seal")),purchase_price:N(val("e-price")),daily_rate:N(val("e-rate")),rate_first_day:rf===""?null:N(rf),rate_next_day:rn===""?null:N(rn),deposit:N(val("e-dep")),direction:el("e-dir")?el("e-dir").value:null,code:orNull(val("e-code")),gear_size:orNull(val("e-size")),gender:el("e-gender")&&el("e-gender").value?el("e-gender").value:null,drive_url:orNull(val("e-drive")),notes:orNull(val("e-notes")),photo_url:orNull(val("e-photo")),replace_value:val("e-replace")===""?null:N(val("e-replace")),components:parseComponents(el("e-comp")?el("e-comp").value:"")};}
 function mAddEq(){openM(`<h3>Добавить оборудование</h3>${eqFields({})}<div class="macts"><button class="btn ghost" data-close>Отмена</button><button class="btn amber" data-saveeq>Добавить</button></div>`);}
 async function saveEq(btn){
   if(!val("e-name")){notify("Введите название",true);return;}
