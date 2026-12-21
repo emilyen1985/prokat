@@ -289,6 +289,13 @@ function gearType(cat){cat=String(cat||"").toLowerCase();
   if(/маск/.test(cat))return "mask";
   if(/ski ?pass|карта/.test(cat))return "skipass";
   return "other";}
+function gearNum(s){const m=String(s||"").match(/\d+([.,]\d+)?/);return m?parseFloat(m[0].replace(",",".")):null;}
+function gearFitRange(e){const t=gearType(e.category),L=gearNum(e.gear_size);
+  if(t==="board"&&L)return "рост "+(L+12)+"–"+(L+22)+" см";
+  if(t==="ski"&&L)return "рост "+(L+5)+"–"+(L+15)+" см";
+  if(t==="sboots"||t==="lboots"){const nums=(String(e.gear_size||"").match(/\d+([.,]\d+)?/g)||[]).map(x=>parseFloat(x.replace(",",".")));const eu=nums.filter(n=>n>=35&&n<=50);if(eu.length){const lo=Math.min.apply(null,eu),hi=Math.max.apply(null,eu);return lo===hi?("нога EU "+lo):("нога EU "+lo+"–"+hi);}}
+  if(t==="helmet")return e.gender==="дет"?"детский":"взрослый";
+  return "";}
 function priceHintHTML(open,forDir){
   forDir=forDir||dir;
   let title="",body="";
@@ -948,7 +955,7 @@ function vEq(){
     const driveLink=e.drive_url?` · <a href="${esc(e.drive_url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="color:var(--blue);text-decoration:none">📁 фото</a>`:"";
     const noteLine=e.notes?`<div class="s" style="color:${alarm?'#DC2626':'var(--faint)'}">${alarm?'⚠ ':''}${esc(e.notes)}</div>`:'';
     const thumb=e.photo_url?`<img src="${esc(e.photo_url)}" alt="" style="width:44px;height:44px;border-radius:8px;object-fit:cover;flex:none" onerror="this.style.display='none'">`:'';
-    return `<div class="row clk" data-editeq="${e.id}">${thumb}<div class="main"><div class="t">${gearIcon(e)} ${e.code?`<span style="color:var(--faint);font-weight:700">${esc(e.code)}</span> `:''}${esc(e.name)}${gearMeta?` <span style="color:var(--muted);font-weight:400;font-size:12.5px">· ${gearMeta}</span>`:''}</div><div class="s">${price} · залог ${rub(e.deposit)}${e.serial_number?' · S/N '+esc(e.serial_number):''}${e.seal_number?' · 🔒 '+esc(e.seal_number):''}${driveLink}</div>${kit?`<div class="s" style="color:var(--faint)">${esc(kit)}</div>`:''}${noteLine}${svLine?`<div class="s" style="color:#64748b">${svLine}</div>`:''}
+    return `<div class="row clk" data-editeq="${e.id}">${thumb}<div class="main"><div class="t">${gearIcon(e)} ${e.code?`<span style="color:var(--faint);font-weight:700">${esc(e.code)}</span> `:''}${esc(e.name)}${gearMeta?` <span style="color:var(--muted);font-weight:400;font-size:12.5px">· ${gearMeta}</span>`:''}</div><div class="s">${price} · залог ${rub(e.deposit)}${gearFitRange(e)?' · '+gearFitRange(e):''}${e.serial_number?' · S/N '+esc(e.serial_number):''}${e.seal_number?' · 🔒 '+esc(e.seal_number):''}${driveLink}</div>${kit?`<div class="s" style="color:var(--faint)">${esc(kit)}</div>`:''}${noteLine}${svLine?`<div class="s" style="color:#64748b">${svLine}</div>`:''}
       <div class="bar"><i style="width:${Math.min(100,roi)}%"></i></div></div>
       <div class="r">${pill(eqLiveStatus(e))}<div class="s num" style="margin-top:6px">окуп. ${roi}%</div></div><span class="chev">›</span></div>`;}).join("")
     ||`<div class="empty">Нет оборудования.</div>`;
@@ -1599,7 +1606,7 @@ function mNewGear(presetEq,preClient){
   const fitBadge=e=>{const m=fitMark(e);return m?` <span class="fitb ${m}">${m==="fit"?"● подходит":(m==="close"?"● близко":"● не подходит")}</span>`:"";};
   const fitRec=()=>{if(!fitP.h)return "";const b=fitP.h-17,s=fitP.h-10;return `Рекомендуемая длина: 🏂 сноуборд ~${b} см · 🎿 лыжи ~${s} см`;};
   const freeItems=(sD,pD)=>curEquip().filter(e=>e.status!=="retired"&&e.status!=="repair"&&!eqBusyInWindow(e.id,sD,pD));
-  const itemRow=e=>`<label class="gear-pick"><input type="checkbox" class="gi" value="${e.id}" data-cat="${esc(e.category||'')}"${picked.has(e.id)?' checked':''}><span>${gearIcon(e)} ${e.code?`<b>${esc(e.code)}</b> `:''}${esc(e.name)}${e.gear_size?` · ${esc(e.gear_size)}`:''}${e.gender?` · <b style="color:${gCol(e.gender)}">${esc(e.gender)}</b>`:''}${fitBadge(e)}</span></label>`;
+  const itemRow=e=>{const rng=gearFitRange(e);return `<label class="gear-pick"><input type="checkbox" class="gi" value="${e.id}" data-cat="${esc(e.category||'')}"${picked.has(e.id)?' checked':''}><span>${gearIcon(e)} ${e.code?`<b>${esc(e.code)}</b> `:''}${esc(e.name)}${e.gear_size?` · ${esc(e.gear_size)}`:''}${e.gender?` · <b style="color:${gCol(e.gender)}">${esc(e.gender)}</b>`:''}${rng?` <span style="color:var(--faint);font-weight:400">· ${rng}</span>`:''}${fitBadge(e)}</span></label>`;};
   const listHTML=(sD,pD)=>{const its=freeItems(sD,pD).filter(e=>gMatch(e)||picked.has(e.id));if(!its.length)return `<div class="empty">Нет подходящих позиций${gFilter!=="all"?" под фильтр":""}.</div>`;
     const by={};its.forEach(e=>{let t=gearType(e.category);if(t==="other")t="skipass";(by[t]=by[t]||[]).push(e);});
     return GROUPS.filter(([k])=>by[k]&&by[k].length).map(([k,title])=>`<details open class="gspoiler"><summary>${title}<span class="gcount">${by[k].length}</span></summary>${by[k].map(itemRow).join("")}</details>`).join("");};
