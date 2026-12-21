@@ -1960,12 +1960,32 @@ function eqFields(e){return `
     <div class="fld"><label>Базовая ставка/сутки, ₽ (запасная, если тарифы выше пустые)</label><input type="number" id="e-rate" value="${e.daily_rate!=null?e.daily_rate:''}"></div>
     <div class="mdiv"></div>
     <div class="two"><div class="fld"><label>Код (СН-01, ГЛ-01…)</label><input id="e-code" value="${esc(e.code||'')}" placeholder="напр. СН-01"></div><div class="fld"><label>Размер</label><input id="e-size" value="${esc(e.gear_size||'')}" placeholder="напр. 155 / 41 / L"></div></div>
-    <div class="two"><div class="fld"><label>Пол</label><select id="e-gender"><option value="">—</option>${["муж","жен","дет"].map(g=>`<option value="${g}"${e.gender===g?' selected':''}>${g}</option>`).join("")}</select></div><div class="fld"><label>Главное фото (ссылка на картинку)</label><input id="e-photo" value="${esc(e.photo_url||'')}" placeholder="https://…"></div></div>
+    <div class="fld"><label>Пол</label><select id="e-gender"><option value="">—</option>${["муж","жен","дет"].map(g=>`<option value="${g}"${e.gender===g?' selected':''}>${g}</option>`).join("")}</select></div>
+    <div class="fld"><label>Главное фото</label>
+      <div style="display:flex;gap:8px;align-items:center">
+        <input id="e-photo" value="${esc(e.photo_url||'')}" placeholder="сними или вставь ссылку" style="flex:1">
+        <label class="btn ghost sm" style="white-space:nowrap;cursor:pointer">📷 Снять / выбрать<input type="file" accept="image/*" onchange="uploadEqPhoto(this)" style="display:none"></label>
+      </div>
+      <div id="e-photo-prev" style="margin-top:8px">${e.photo_url?`<img src="${esc(e.photo_url)}" style="width:84px;height:84px;object-fit:cover;border-radius:10px;border:1px solid var(--line)" onerror="this.style.display='none'">`:''}</div></div>
     <div class="fld"><label>Папка Drive (фото вещи)</label><input id="e-drive" value="${esc(e.drive_url||'')}" placeholder="https://drive.google.com/…"></div>
     <div class="fld"><label>Стоимость возмещения (рыночная), ₽ <span style="color:var(--faint);font-weight:400">— для Приложения 2 договора при утрате</span></label><input type="number" id="e-replace" value="${e.replace_value!=null?e.replace_value:''}" placeholder="напр. 15000"></div>
     <div class="fld"><label>Заметки / состояние</label><input id="e-notes" value="${esc(e.notes||'')}" placeholder="напр. трещина — проверить до сдачи"></div>
     <div class="fld"><label>Комплект (по одной позиции в строке; «2× Геймпад» — с количеством; серийник — через «|» после названия)</label><textarea id="e-comp" rows="5" style="width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:#FBFBFC;font-family:inherit;font-size:15px;resize:vertical" placeholder="Геймпад DualSense белый | AB1234567890&#10;Геймпад хаки | CD0987654321&#10;Кабель HDMI&#10;2× Кабель USB-C">${esc(compToText(e.components))}</textarea></div>`;
 }
+window.uploadEqPhoto=async function(input){
+  const f=input.files&&input.files[0];if(!f)return;
+  const prev=el("e-photo-prev");if(prev)prev.innerHTML='<span class="s" style="color:var(--muted)">Загрузка…</span>';
+  try{
+    const ext=((f.name.split(".").pop()||"jpg").toLowerCase().replace(/[^a-z0-9]/g,""))||"jpg";
+    const path="main/"+Date.now()+"-"+Math.random().toString(36).slice(2,8)+"."+ext;
+    const up=await sb.storage.from("equipment-photos").upload(path,f,{upsert:true,contentType:f.type||"image/jpeg"});
+    if(up.error)throw up.error;
+    const url=sb.storage.from("equipment-photos").getPublicUrl(path).data.publicUrl;
+    el("e-photo").value=url;
+    if(prev)prev.innerHTML='<img src="'+url+'" style="width:84px;height:84px;object-fit:cover;border-radius:10px;border:1px solid var(--line)">';
+    notify("Фото загружено");
+  }catch(e){notify("Фото не загрузилось: "+e.message,true);if(prev)prev.innerHTML="";}
+};
 function eqPayload(){const rf=val("e-rfirst"),rn=val("e-rnext");return {name:val("e-name"),category:orNull(val("e-cat")),inv_number:orNull(val("e-inv")),serial_number:orNull(val("e-serial")),seal_number:orNull(val("e-seal")),purchase_price:N(val("e-price")),daily_rate:N(val("e-rate")),rate_first_day:rf===""?null:N(rf),rate_next_day:rn===""?null:N(rn),deposit:N(val("e-dep")),direction:el("e-dir")?el("e-dir").value:null,code:orNull(val("e-code")),gear_size:orNull(val("e-size")),gender:el("e-gender")&&el("e-gender").value?el("e-gender").value:null,drive_url:orNull(val("e-drive")),notes:orNull(val("e-notes")),photo_url:orNull(val("e-photo")),replace_value:val("e-replace")===""?null:N(val("e-replace")),components:parseComponents(el("e-comp")?el("e-comp").value:"")};}
 function mAddEq(){openM(`<h3>Добавить оборудование</h3>${eqFields({})}<div class="macts"><button class="btn ghost" data-close>Отмена</button><button class="btn amber" data-saveeq>Добавить</button></div>`);}
 async function saveEq(btn){
