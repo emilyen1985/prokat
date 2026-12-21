@@ -114,7 +114,7 @@ input,select{font-family:inherit;font-size:15px}
 .fitb{font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;white-space:nowrap}
 .fitb.fit{background:#dcfce7;color:#15803d}
 .fitb.close{background:#fef0c7;color:#b54708}
-.fitb.no{background:#f1f2f4;color:#94a3b8}
+.fitb.no{background:#fde2e1;color:#b42318}
 .chiprow{display:flex;flex-wrap:wrap;gap:7px}
 .cpchip{font-family:inherit;font-size:13px;padding:7px 11px;border:1px solid var(--line);border-radius:9px;background:#FBFBFC;cursor:pointer;color:var(--ink)}
 .cpchip:hover{border-color:var(--amber)}
@@ -1596,7 +1596,7 @@ function mNewGear(presetEq,preClient){
     if((t==="board"||t==="ski")&&fitP.h){const len=numOf(e.gear_size);if(len==null)return null;const rec=fitP.h-(t==="board"?17:10);const d=Math.abs(len-rec);return d<=5?"fit":(d<=10?"close":"no");}
     if((t==="sboots"||t==="lboots")&&fitP.foot){const nums=(String(e.gear_size||"").match(/\d+([.,]\d+)?/g)||[]).map(x=>parseFloat(x.replace(",",".")));const eu=nums.filter(n=>n>=35&&n<=50);if(!eu.length)return null;const lo=Math.min.apply(null,eu),hi=Math.max.apply(null,eu);return(fitP.foot>=lo-0.5&&fitP.foot<=hi+0.5)?"fit":(Math.abs(fitP.foot-(lo+hi)/2)<=1.5?"close":"no");}
     return null;}
-  const fitBadge=e=>{const m=fitMark(e);return m?` <span class="fitb ${m}">${m==="fit"?"✓ размер":(m==="close"?"≈ близко":"не размер")}</span>`:"";};
+  const fitBadge=e=>{const m=fitMark(e);return m?` <span class="fitb ${m}">${m==="fit"?"● подходит":(m==="close"?"● близко":"● не подходит")}</span>`:"";};
   const fitRec=()=>{if(!fitP.h)return "";const b=fitP.h-17,s=fitP.h-10;return `Рекомендуемая длина: 🏂 сноуборд ~${b} см · 🎿 лыжи ~${s} см`;};
   const freeItems=(sD,pD)=>curEquip().filter(e=>e.status!=="retired"&&e.status!=="repair"&&!eqBusyInWindow(e.id,sD,pD));
   const itemRow=e=>`<label class="gear-pick"><input type="checkbox" class="gi" value="${e.id}" data-cat="${esc(e.category||'')}"${picked.has(e.id)?' checked':''}><span>${gearIcon(e)} ${e.code?`<b>${esc(e.code)}</b> `:''}${esc(e.name)}${e.gear_size?` · ${esc(e.gear_size)}`:''}${e.gender?` · <b style="color:${gCol(e.gender)}">${esc(e.gender)}</b>`:''}${fitBadge(e)}</span></label>`;
@@ -1611,7 +1611,7 @@ function mNewGear(presetEq,preClient){
         <div style="padding:10px 12px">
           <div class="two"><div class="fld" style="margin:0"><label>Рост, см</label><input type="number" id="fit-h" placeholder="175"></div><div class="fld" style="margin:0"><label>Размер ноги, EU</label><input type="number" id="fit-foot" step="0.5" placeholder="42"></div></div>
           <div id="fit-rec" class="s" style="color:var(--muted);margin-top:8px"></div>
-          <div class="s" style="color:var(--faint);margin-top:6px"><span class="fitb fit">✓ размер</span> подходит · <span class="fitb close">≈ близко</span> можно, но не идеально · <span class="fitb no">не размер</span> лучше не давать. Шлем — по пометке дет/взрослый.</div>
+          <div class="s" style="color:var(--faint);margin-top:6px">Светофор: <span class="fitb fit">● подходит</span> <span class="fitb close">● близко</span> <span class="fitb no">● не подходит</span>. Шлем — по пометке дет/взрослый.</div>
         </div></details>
       <div id="f-gear" class="gearlist">${listHTML(start0,plan0)}</div></div>
     <div class="fld"><label>Клиент</label><select id="f-cl">${state.clients.map(c=>`<option value="${c.id}"${preClient===c.id?' selected':''}>${esc(c.full_name)} · ${esc(c.phone||'')}</option>`).join("")}<option value="new">+ новый клиент…</option></select></div>
