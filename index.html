@@ -1650,7 +1650,7 @@ function mNewGear(presetEq,preClient){
     <div class="two"><div class="fld"><label>Выдача (дата и время)</label><input type="datetime-local" id="f-start" value="${toLocalInput(start0)}"></div><div class="fld"><label>Вернуть до (дата и время)</label><input type="datetime-local" id="f-plan" value="${toLocalInput(plan0)}"></div></div>
     <div style="margin:2px 0 10px"><div class="s" style="margin-bottom:5px;color:var(--muted)">Срок:</div><div id="f-presets" style="display:flex;gap:6px;flex-wrap:wrap">${[1,2,3,4,5,6,7].map(n=>`<button type="button" class="btn ghost sm fdur" data-dur="${n}">${n} сут</button>`).join("")}</div></div>
     <div class="fld"><label>Доставка</label><select id="f-del"><option value="0">нет / самовывоз</option><option value="300">в одну сторону — 300 ₽</option><option value="600">туда-обратно — 600 ₽</option></select></div>
-    <div class="fld" id="gas-fld" style="display:none"><label>Бензин за поездку (расход), ₽ <span style="color:var(--faint);font-weight:400">— запишется в расходы</span></label><input type="number" id="f-gas" value="" placeholder="напр. 200"></div>
+    <div class="fld" id="gas-fld" style="display:none"><label>Бензин за поездку (расход), ₽ <span style="color:var(--faint);font-weight:400">— запишется в расходы</span></label><input type="number" id="f-gas" value="" placeholder="напр. 200"><div class="s" style="color:var(--faint);margin-top:4px">Подставил примерно: ≈150 ₽ в одну сторону, ≈300 ₽ туда-обратно (город). Поправь под своё: расстояние ×2 × расход авто (л/100км) × цена литра. 0 — если не считаешь.</div></div>
     <div class="note plain" id="f-calc" style="margin-bottom:12px"></div>
     <div class="two"><div class="fld"><label>Сумма аренды, ₽</label><input type="number" id="f-total" value=""></div><div class="fld"><label>Залог, ₽</label><input type="number" id="f-dep" value=""></div></div>
     <div class="fld"><label>Предоплата, ₽ <span style="color:var(--faint);font-weight:400">(= сумме, клиент платит вперёд)</span></label><input type="number" id="f-pre" value=""></div>
@@ -1691,8 +1691,9 @@ function mNewGear(presetEq,preClient){
   document.querySelectorAll(".gfilt").forEach(b=>b.addEventListener("click",()=>{gFilter=b.dataset.g;hiFilt();renderList();recalc();}));
   const onFit=()=>{fitP.h=val("fit-h")?+val("fit-h"):null;fitP.foot=val("fit-foot")?+val("fit-foot"):null;const rb=el("fit-rec");if(rb)rb.textContent=fitRec();renderList();};
   ["fit-h","fit-foot"].forEach(id=>{const i=el(id);if(i)i.addEventListener("input",onFit);});
-  const toggleGas=()=>{const g=el("gas-fld");if(g)g.style.display=(val("f-del")&&val("f-del")!=="0")?"":"none";};
+  const toggleGas=()=>{const g=el("gas-fld");if(!g)return;const show=val("f-del")&&val("f-del")!=="0";g.style.display=show?"":"none";const gi=el("f-gas");if(gi&&gi.dataset.auto!=="0"){gi.value=show?(val("f-del")==="600"?300:150):"";}};
   el("f-del").addEventListener("change",()=>{toggleGas();recalc();});
+  el("f-gas").addEventListener("input",()=>{el("f-gas").dataset.auto="0";});
   el("f-total").addEventListener("input",()=>{el("f-total").dataset.auto="0";syncPre();recalc();});
   el("f-pre").addEventListener("input",()=>{el("f-pre").dataset.auto="0";});
   el("f-dep").addEventListener("input",()=>{el("f-dep").dataset.auto="0";});
