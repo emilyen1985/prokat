@@ -282,16 +282,27 @@ function gearType(cat){cat=String(cat||"").toLowerCase();
   if(/маск/.test(cat))return "mask";
   if(/ski ?pass|карта/.test(cat))return "skipass";
   return "other";}
-function priceHintHTML(open){return `<details class="gspoiler"${open?' open':''} style="margin:0 2px 12px"><summary>📋 Прайс снаряжения</summary>
-      <div style="padding:9px 12px;font-size:12.5px;line-height:1.75">
-        <div>Комплект (сноуборд/лыжи): <b>1200</b> пн–чт · <b>1400</b> пт–вс</div>
-        <div>Полный (+ шлем + маска): <b>1500</b> / <b>1800</b></div>
-        <div>Только доска/лыжи или ботинки: <b>700</b></div>
-        <div>Шлем <b>300</b> · Маска <b>300</b> · Ski&nbsp;Pass <b>100</b></div>
-        <div style="color:var(--muted);margin-top:5px">Скидки: от 3 сут −10%, от 7 сут −20%</div>
-        <div style="color:var(--muted)">Доставка: 300 в одну / 600 туда-обратно · бесплатно от 3 сут или 2 комплектов</div>
-        <div style="color:var(--muted)">Залог: 5000 ₽ за комплект</div>
-      </div></details>`;}
+function priceHintHTML(open,forDir){
+  forDir=forDir||dir;
+  let title="",body="";
+  if(forDir==="active"){title="📋 Прайс снаряжения";
+    body=`<div>Комплект (сноуборд/лыжи): <b>1200</b> пн–чт · <b>1400</b> пт–вс</div>
+      <div>Полный (+ шлем + маска): <b>1500</b> / <b>1800</b></div>
+      <div>Только доска/лыжи или ботинки: <b>700</b></div>
+      <div>Шлем <b>300</b> · Маска <b>300</b> · Ski&nbsp;Pass <b>100</b></div>
+      <div style="color:var(--muted);margin-top:5px">Скидки: от 3 сут −10%, от 7 сут −20%</div>
+      <div style="color:var(--muted)">Доставка: 300 в одну / 600 туда-обратно · бесплатно от 3 сут или 2 комплектов</div>
+      <div style="color:var(--muted)">Залог: 5000 ₽ за комплект</div>`;
+  } else if(forDir==="ps5"){title="📋 Прайс PS5";
+    body=`<div>Будни: <b>1500 ₽</b> первый день, далее <b>1200 ₽</b>/сут</div>
+      <div>Выходные / праздники: по договорённости (выше)</div>
+      <div style="color:var(--muted);margin-top:5px">Залог: 5000 ₽ · бронь — с предоплатой</div>`;
+  } else if(forDir==="build"){title="📋 Прайс (стройка)";
+    const eqs=state.equipment.filter(e=>e.direction==="build"&&e.status!=="retired");
+    body=eqs.map(e=>`<div>${gearIcon(e)} ${esc(e.name)}: <b>${rub(eqFirst(e))}</b>${e.rate_first_day!=null?'→'+rub(eqNext(e)):'/сут'}${e.deposit?` · залог ${rub(e.deposit)}`:''}</div>`).join("")||"<div>Нет позиций.</div>";
+  } else return "";
+  return `<details class="gspoiler"${open?' open':''} style="margin:0 2px 12px"><summary>${title}</summary><div style="padding:9px 12px;font-size:12.5px;line-height:1.75">${body}</div></details>`;
+}
 // Прайс v2 снаряжения. items — массив объектов оборудования. delivery: 0/300/600.
 function skiPrice(items,sD,pD,delivery){
   const nights=daysByHours(sD,pD);
@@ -604,7 +615,7 @@ function vDash(){
   const pstat=(lab,v,extra,key)=>`<div ${key?`data-stat="${key}" `:''}style="background:#F4F5F6;border:1px solid var(--line);border-radius:12px;padding:12px 14px;${key?'cursor:pointer':''}"><div style="font-size:12px;color:var(--muted)">${lab}${key?' <span style="color:var(--faint)">›</span>':''}</div><div class="num" style="font-family:'Space Grotesk';font-weight:600;font-size:20px;margin-top:3px">${v}</div>${extra?`<div style="font-size:12px;margin-top:2px">${extra}</div>`:''}</div>`;
   const PK=[["day","Дн"],["week","Нед"],["month","Мес"],["quarter","Кв"],["year","Год"]];
   const seg=`<div class="seg">${PK.map(p=>`<button data-period="${p[0]}" class="${periodKind===p[0]?'on':''}">${p[1]}</button>`).join("")}</div>`;
-  return `<div class="kpis">
+  return `${priceHintHTML(false)?`<div class="section" style="padding:12px 14px;margin-bottom:14px">${priceHintHTML(false)}</div>`:''}<div class="kpis">
     ${kpi("В аренде сейчас",t.rented,"var(--blue)")}
     ${kpi("Просрочки",t.overdue,"var(--red)",t.overdue>0)}
     ${kpi("Должны тебе",rub(t.debt))}
@@ -928,7 +939,7 @@ function vEq(){
       <div class="bar"><i style="width:${Math.min(100,roi)}%"></i></div></div>
       <div class="r">${pill(eqLiveStatus(e))}<div class="s num" style="margin-top:6px">окуп. ${roi}%</div></div><span class="chev">›</span></div>`;}).join("")
     ||`<div class="empty">Нет оборудования.</div>`;
-  return `${dir==="active"?`<div class="section" style="padding:12px 14px">${priceHintHTML(false)}</div>`:''}<div class="section"><div class="shead"><h2>Парк оборудования</h2><div class="sp"></div><button class="btn ghost sm" data-service="1" style="margin-right:8px">🔧 На сервис</button><button class="btn amber sm" data-addeq="1">+ Добавить</button></div><div class="sbody">${rows}</div></div>
+  return `<div class="section"><div class="shead"><h2>Парк оборудования</h2><div class="sp"></div><button class="btn ghost sm" data-service="1" style="margin-right:8px">🔧 На сервис</button><button class="btn amber sm" data-addeq="1">+ Добавить</button></div><div class="sbody">${rows}</div></div>
     <div class="note plain" style="max-width:none">Нажми на единицу, чтобы отредактировать или списать. «На сервис» — отметить ремонт/ТО: заблокирует даты и запишет расход.</div>`;
 }
 function vCl(){
@@ -1567,7 +1578,7 @@ function mNewGear(presetEq,preClient){
     const by={};its.forEach(e=>{let t=gearType(e.category);if(t==="other")t="skipass";(by[t]=by[t]||[]).push(e);});
     return GROUPS.filter(([k])=>by[k]&&by[k].length).map(([k,title])=>`<details open class="gspoiler"><summary>${title}<span class="gcount">${by[k].length}</span></summary>${by[k].map(itemRow).join("")}</details>`).join("");};
   openM(`<h3>Новый прокат / бронь · снаряжение</h3>
-    ${priceHintHTML(false)}
+    ${priceHintHTML(false,"active")}
     <div class="fld"><label>Что берёт клиент (отметь всё)</label><div id="f-gear" class="gearlist">${listHTML(start0,plan0)}</div></div>
     <div class="fld"><label>Клиент</label><select id="f-cl">${state.clients.map(c=>`<option value="${c.id}"${preClient===c.id?' selected':''}>${esc(c.full_name)} · ${esc(c.phone||'')}</option>`).join("")}<option value="new">+ новый клиент…</option></select></div>
     <div id="cl-warn"></div><div id="newcl"></div>
