@@ -1964,15 +1964,20 @@ function eqFields(e){return `
     <div class="fld"><label>Пол</label><select id="e-gender"><option value="">—</option>${["муж","жен","дет"].map(g=>`<option value="${g}"${e.gender===g?' selected':''}>${g}</option>`).join("")}</select></div>
     <div class="fld"><label>Главное фото</label>
       <div style="display:flex;gap:8px;align-items:center">
-        <input id="e-photo" value="${esc(e.photo_url||'')}" placeholder="сними или вставь ссылку" style="flex:1">
+        <input id="e-photo" value="${esc(e.photo_url||'')}" placeholder="сними фото →" style="flex:1" oninput="eqPhotoPreview(this.value)">
         <label class="btn ghost sm" style="white-space:nowrap;cursor:pointer">📷 Снять / выбрать<input type="file" accept="image/*" onchange="uploadEqPhoto(this)" style="display:none"></label>
       </div>
+      <div class="s" style="color:var(--faint);margin-top:4px">Лучше нажми «📷 Снять / выбрать» (можно взять фото и из Google Drive). Простая ссылка на Google Drive как фото не работает.</div>
       <div id="e-photo-prev" style="margin-top:8px">${e.photo_url?`<img src="${esc(e.photo_url)}" style="width:84px;height:84px;object-fit:cover;border-radius:10px;border:1px solid var(--line)" onerror="this.style.display='none'">`:''}</div></div>
     <div class="fld"><label>Папка Drive (фото вещи)</label><input id="e-drive" value="${esc(e.drive_url||'')}" placeholder="https://drive.google.com/…"></div>
     <div class="fld"><label>Стоимость возмещения (рыночная), ₽ <span style="color:var(--faint);font-weight:400">— для Приложения 2 договора при утрате</span></label><input type="number" id="e-replace" value="${e.replace_value!=null?e.replace_value:''}" placeholder="напр. 15000"></div>
     <div class="fld"><label>Заметки / состояние</label><input id="e-notes" value="${esc(e.notes||'')}" placeholder="напр. трещина — проверить до сдачи"></div>
     <div class="fld"><label>Комплект / доп. части <span style="color:var(--faint);font-weight:400">(по одной в строке; «2× …» — с количеством; серийник — через «|». У снаряжения обычно пусто — комплект собирается из кодов при прокате)</span></label><textarea id="e-comp" rows="5" style="width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:#FBFBFC;font-family:inherit;font-size:15px;resize:vertical" placeholder="${e.direction==="active"?"обычно пусто для снаряжения":(e.direction==="build"?"напр. кейс&#10;набор бит&#10;зарядное устройство":"Геймпад DualSense белый | AB1234567890&#10;Геймпад хаки | CD0987654321&#10;Кабель HDMI&#10;2× Кабель USB-C")}">${esc(compToText(e.components))}</textarea></div>`;
 }
+window.eqPhotoPreview=function(url){const prev=el("e-photo-prev");if(!prev)return;url=(url||"").trim();
+  if(!url){prev.innerHTML="";return;}
+  if(/drive\.google\.com/.test(url)){prev.innerHTML='<span class="s" style="color:#b45309">⚠ Ссылка на Google Drive как фото не подойдёт — нажми «📷 Снять / выбрать».</span>';return;}
+  prev.innerHTML='<img src="'+url.replace(/"/g,"&quot;")+'" style="width:84px;height:84px;object-fit:cover;border-radius:10px;border:1px solid var(--line)" onerror="this.outerHTML=\'<span class=&quot;s&quot; style=&quot;color:#b45309&quot;>⚠ По ссылке нет картинки\'">';};
 window.uploadEqPhoto=async function(input){
   const f=input.files&&input.files[0];if(!f)return;
   const prev=el("e-photo-prev");if(prev)prev.innerHTML='<span class="s" style="color:var(--muted)">Загрузка…</span>';
