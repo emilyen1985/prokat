@@ -916,6 +916,27 @@ function subsBlock(){
   return `<div class="section"><div class="shead"><h2>Подписки и продления</h2><div class="sp"></div><button class="btn amber sm" data-addsub="1">+ Подписка</button></div><div class="sbody">${rows}</div>
     <div class="note plain" style="max-width:none">Дата активации + срок → программа посчитает, когда продлевать, и подсветит, когда останется ≤30 дней.</div></div>`;
 }
+function maintBlock(){
+  if(dir==="ps5")return "";
+  const eqs=curEquip().filter(e=>e.status!=="retired");
+  if(!eqs.length)return "";
+  const tISO=iso(today);
+  const up=(state.service||[]).filter(v=>v.end_date&&v.end_date>=tISO&&dOK(getEq(v.equipment_id)))
+    .sort((a,b)=>((a.start_date||a.end_date)<(b.start_date||b.end_date))?-1:1)
+    .map(v=>{const e=getEq(v.equipment_id),d1=v.start_date||v.end_date;
+      return `<div class="row"><div class="main"><div class="t">🔧 ${esc(e?e.name:"Оборудование")}${v.reason?' — '+esc(v.reason):''}</div><div class="s">${fmtDate(d1)}${v.end_date&&v.end_date!==d1?'–'+fmtDate(v.end_date):''}${v.cost?' · '+rub(v.cost):''}</div></div></div>`;}).join("");
+  const rows=eqs.map(e=>{const st=serviceStatus(e),idle=st.since===0;
+    const bar=`<div class="bar" style="margin:7px 0 3px"><i style="width:${st.pct}%;background:${st.due?'#DC2626':'var(--green)'}"></i></div>`;
+    const act=st.due?`<button class="btn amber sm" data-planfor="${e.id}">Запланировать ТО</button>`:`<button class="btn ghost sm" data-planfor="${e.id}">Запланировать</button>`;
+    const info=idle?'ещё не была в аренде — ТО пока не требуется':`${st.since} прокатов · ${st.mo} мес с последнего ТО`;
+    return `<div style="padding:11px 16px;border-bottom:1px solid var(--line2)"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div class="t">${esc(e.name)}${st.due?' <span class="exp-pill" style="background:#FEE2E2;color:#DC2626">пора ТО</span>':''}</div>${act}</div>${bar}<div class="s" style="color:var(--muted)">${info}</div></div>`;
+  }).join("");
+  const upSec=up?`<div class="sbody">${up}</div>`:`<div class="empty">Запланированного сервиса нет — всё по графику.</div>`;
+  return `<div class="section"><div class="shead"><h2>🔧 Плановое ТО и ремонт</h2><div class="sp"></div><button class="btn amber sm" data-service="1">+ На сервис</button></div>
+    ${upSec}
+    <div>${rows}</div>
+    <div style="padding:2px 16px 12px"><div class="s" style="color:var(--faint)">Заточка канта + парафин, смазка, мелкий ремонт. «Запланировать» добавит пункт в «Планы» с датой; «На сервис» заблокирует даты и запишет расход.</div></div></div>`;
+}
 function subReminders(){
   if(dir!=="all"&&dir!=="ps5")return "";
   const soon=(state.subs||[]).map(s=>({s,dl:subDaysLeft(s)})).filter(x=>x.dl!=null&&x.dl<=30).sort((a,b)=>a.dl-b.dl);
@@ -1093,7 +1114,7 @@ function vExp(){
     }).join("")||`<div class="empty">Расходов пока нет.</div>`;
   }
   const hint=expView==="all"?"Жми на категорию, чтобы развернуть. Суммы — итог по категории.":"Жми на группу, чтобы развернуть. Суммы — итог по периоду/единице.";
-  return `${subsBlock()}
+  return `${subsBlock()}${maintBlock()}
     <div class="section"><div class="shead"><h2>Расходы · всего ${rub(total)}</h2><div class="sp"></div><button class="btn amber sm" data-addexp="1">+ Добавить</button></div>
     ${seg}
     <div class="sbody">${body}</div></div>
