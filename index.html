@@ -492,13 +492,18 @@ function openContract(id,mode){
   const e=getEq(r.equipment_id),c=getCl(r.client_id)||{};
   const startISO=r.start_date+"T09:00";
   const endISO=r.plan_return_date+"T09:00";
+  const ids=rItems(r).length?rItems(r):(r.equipment_id?[r.equipment_id]:[]);
+  const toolItems=ids.map(getEq).filter(Boolean);
+  const GEARTYPES=["board","ski","sboots","lboots","helmet","mask","skipass"];
+  const isGear=toolItems.some(it=>GEARTYPES.indexOf(gearType(it.category))>=0)||(e&&e.direction==="active");
+  const tools=toolItems.map(it=>({name:it.name,code:it.code||"",size:it.gear_size||"",serial:it.serial_number||"",components:Array.isArray(it.components)?it.components:[],val:(+it.purchase_price>0?it.purchase_price:it.deposit)||""}));
   const payload={
-    ddate:iso(today),docmode:mode,
+    ddate:iso(today),docmode:mode,kind:isGear?"gear":"ps5",
     contract_no:r.contract_number||null,
     c:{fio:c.full_name||"",bdate:c.birth_date||"",bplace:c.birth_place||"",pser:c.passport_series||"",pnum:c.passport_number||"",pcode:c.passport_code||"",
        pwho:c.passport_issued_by||"",pdate:c.passport_issue_date||"",addr:c.address||"",phone:c.phone||""},
-    tools:[{name:e?e.name:"",kit:kitText(e),serial:e&&e.serial_number||"",components:e&&Array.isArray(e.components)?e.components:[],val:e?e.purchase_price:""}],
-    terms:{start:startISO,end:endISO,startAt:r.start_at||null,endAt:r.plan_return_at||null,rate:r.daily_rate,rateFirst:eqFirst(e),rateNext:eqNext(e),days:plannedDays(r),total:r.total_price!=null?r.total_price:priceDays(eqFirst(e),eqNext(e),plannedDays(r)),deposit:r.deposit}
+    tools:tools.length?tools:[{name:e?e.name:"",kit:kitText(e),serial:e&&e.serial_number||"",components:e&&Array.isArray(e.components)?e.components:[],val:e?e.purchase_price:""}],
+    terms:{start:startISO,end:endISO,startAt:r.start_at||null,endAt:r.plan_return_at||null,rate:r.daily_rate,rateFirst:rFirst(r),rateNext:rNext(r),days:plannedDays(r),total:r.total_price!=null?r.total_price:priceDays(rFirst(r),rNext(r),plannedDays(r)),deposit:r.deposit}
   };
   if(r.status==="done") payload.ret={when:r.actual_return_at||((r.actual_return_date||iso(today))+"T09:00"),hold:r.deposit_withheld||0,note:r.damage_note||""};
   const url=CONTRACT_PAGE+"#data="+encodeURIComponent(JSON.stringify(payload));
@@ -506,10 +511,11 @@ function openContract(id,mode){
 }
 function openBlank(eqId){
   const e=getEq(eqId);if(!e)return;
+  const isGear=["board","ski","sboots","lboots","helmet","mask","skipass"].indexOf(gearType(e.category))>=0||e.direction==="active";
   const payload={
-    ddate:null,docmode:"full",blank:true,contract_no:null,
+    ddate:null,docmode:"full",blank:true,contract_no:null,kind:isGear?"gear":"ps5",
     c:{},
-    tools:[{name:e.name,kit:kitText(e),serial:e.serial_number||"",components:Array.isArray(e.components)?e.components:[],val:e.purchase_price}],
+    tools:[{name:e.name,code:e.code||"",size:e.gear_size||"",kit:kitText(e),serial:e.serial_number||"",components:Array.isArray(e.components)?e.components:[],val:(+e.purchase_price>0?e.purchase_price:e.deposit)||""}],
     terms:{rateFirst:eqFirst(e),rateNext:eqNext(e),deposit:e.deposit}
   };
   const url=CONTRACT_PAGE+"#data="+encodeURIComponent(JSON.stringify(payload));
