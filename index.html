@@ -177,6 +177,12 @@ input,select{font-family:inherit;font-size:15px}
 .gear-pick:hover{background:#F1F2F4}
 .gear-pick input{width:18px;height:18px;flex:none;margin:0}
 .gear-pick.on{background:#FEF3E2}
+.gspoiler{border-bottom:1px solid var(--line2)}
+.gspoiler:last-child{border-bottom:none}
+.gspoiler>summary{list-style:none;cursor:pointer;padding:8px 10px;font-size:12.5px;font-weight:700;color:var(--muted);display:flex;gap:6px;align-items:center}
+.gspoiler>summary::-webkit-details-marker{display:none}
+.gspoiler>summary::before{content:"▸";font-size:11px;color:var(--faint)}
+.gspoiler[open]>summary::before{content:"▾"}
 .chk{display:flex;gap:8px;align-items:center;margin:4px 0 10px;font-size:14px}
 .chk input{width:auto}
 @media(max-width:640px){.kpis{grid-template-columns:1fr 1fr}.kpi .v{font-size:24px}.wrap{padding:0 12px 80px}}
@@ -265,8 +271,8 @@ const eqFirst=e=>e&&e.rate_first_day!=null?N(e.rate_first_day):N(e&&e.daily_rate
 const eqNext=e=>e&&e.rate_next_day!=null?N(e.rate_next_day):N(e&&e.daily_rate);
 const priceDays=(first,next,n)=>{n=Math.max(1,n);return N(first)+(n-1)*N(next);};
 function gearType(cat){cat=String(cat||"").toLowerCase();
+  if(/ботин/.test(cat))return /лыж/.test(cat)?"lboots":"sboots";
   if(/сноуборд/.test(cat))return "board";
-  if(/ботин/.test(cat))return "boots";
   if(/лыж/.test(cat))return "ski";
   if(/шлем/.test(cat))return "helmet";
   if(/маск/.test(cat))return "mask";
@@ -279,13 +285,18 @@ function skiPrice(items,sD,pD,delivery){
   for(let i=0;i<nights;i++){const wd=new Date(sD.getTime()+i*DAY).getDay();(wd===5||wd===6||wd===0)?wknd++:week++;}
   const T=items.map(e=>gearType(e.category));
   const has=t=>T.indexOf(t)>=0;
-  const board=has("board")||has("ski"), boots=has("boots"), helmet=has("helmet"), mask=has("mask"), skipass=has("skipass");
-  let baseWk=0,baseWe=0,accWk=0,accWe=0,label="";
-  if(board&&boots){
-    if(helmet&&mask){baseWk=1500;baseWe=1800;label="Полный комплект (доска/лыжи + ботинки + шлем + маска)";}
-    else{baseWk=1200;baseWe=1400;label="Комплект (доска/лыжи + ботинки)";
+  const board=has("board"),ski=has("ski"),sboots=has("sboots"),lboots=has("lboots"),helmet=has("helmet"),mask=has("mask"),skipass=has("skipass");
+  const sbSet=board&&sboots, skSet=ski&&lboots, isKit=sbSet||skSet;
+  let baseWk=0,baseWe=0,accWk=0,accWe=0,label="",warn="";
+  if(isKit){
+    if(helmet&&mask){baseWk=1500;baseWe=1800;label=sbSet?"Полный комплект (сноуборд)":"Полный комплект (лыжи)";}
+    else{baseWk=1200;baseWe=1400;label=sbSet?"Комплект сноуборд (доска + ботинки)":"Комплект лыжи (лыжи + ботинки)";
       if(helmet){accWk+=300;accWe+=300;} if(mask){accWk+=300;accWe+=300;}}
-  } else if(board||boots){baseWk=700;baseWe=700;label=board?"Только доска/лыжи":"Только ботинки";
+  } else if(board||ski||sboots||lboots){
+    let units=0; if(board)units++; if(ski)units++; if(sboots)units++; if(lboots)units++;
+    baseWk=700*units;baseWe=700*units;
+    label=units>1?"Отдельные позиции (по 700 ₽)":((board||ski)?"Только доска/лыжи":"Только ботинки");
+    if((board&&lboots)||(ski&&sboots))warn="ботинки не того вида — комплект не собран, считаю по 700 ₽ за позицию";
     if(helmet){accWk+=300;accWe+=300;} if(mask){accWk+=300;accWe+=300;}
   } else {
     if(helmet){accWk+=300;accWe+=300;} if(mask){accWk+=300;accWe+=300;}
@@ -297,7 +308,7 @@ function skiPrice(items,sD,pD,delivery){
   const afterDisc=Math.round(subtotal*(1-disc));
   const freeDelivery=nights>=3; const delFee=delivery?(freeDelivery?0:N(delivery)):0;
   const total=afterDisc+delFee;
-  return {nights,week,wknd,baseWk,baseWe,accWk,accWe,passSub,subtotal,disc,afterDisc,delFee,freeDelivery,total,label,board,boots,helmet,mask,skipass};
+  return {nights,week,wknd,baseWk,baseWe,accWk,accWe,passSub,subtotal,disc,afterDisc,delFee,freeDelivery,total,label,warn,isKit,helmet,mask,skipass};
 }
 const kitText=e=>Array.isArray(e&&e.components)&&e.components.length?e.components.map(c=>(c.qty&&c.qty>1?c.qty+"× ":"")+(c.name||"")).join(", "):"";
 const el=id=>document.getElementById(id);
@@ -1535,11 +1546,12 @@ async function saveNew(btn){
 function mNewGear(presetEq,preClient){
   const start0=roundNow(),plan0=new Date(start0.getTime()+DAY);
   const nextNo=state.rentals.reduce((m,x)=>Math.max(m,x.contract_number||0),0)+1;
-  const ORD={board:1,ski:2,boots:3,helmet:4,mask:5,skipass:6,other:7};
-  const freeItems=(sD,pD)=>curEquip().filter(e=>e.status!=="retired"&&e.status!=="repair"&&!eqBusyInWindow(e.id,sD,pD))
-    .slice().sort((a,b)=>(ORD[gearType(a.category)]||9)-(ORD[gearType(b.category)]||9));
+  const GROUPS=[["board","🏂 Сноуборды"],["ski","🎿 Лыжи"],["sboots","🥾 Ботинки сноуб."],["lboots","🥾 Ботинки лыжн."],["helmet","⛑️ Шлемы"],["mask","🥽 Маски"],["skipass","🎟️ Прочее"]];
+  const freeItems=(sD,pD)=>curEquip().filter(e=>e.status!=="retired"&&e.status!=="repair"&&!eqBusyInWindow(e.id,sD,pD));
   const itemRow=e=>`<label class="gear-pick"><input type="checkbox" class="gi" value="${e.id}" data-cat="${esc(e.category||'')}"${presetEq===e.id?' checked':''}><span>${gearIcon(e)} ${e.code?`<b>${esc(e.code)}</b> `:''}${esc(e.name)}${e.gear_size?` · ${esc(e.gear_size)}`:''}${e.gender?` · ${esc(e.gender)}`:''}</span></label>`;
-  const listHTML=(sD,pD)=>{const its=freeItems(sD,pD);return its.length?its.map(itemRow).join(""):`<div class="empty">На эти даты всё занято.</div>`;};
+  const listHTML=(sD,pD)=>{const its=freeItems(sD,pD);if(!its.length)return `<div class="empty">На эти даты всё занято.</div>`;
+    const by={};its.forEach(e=>{let t=gearType(e.category);if(t==="other")t="skipass";(by[t]=by[t]||[]).push(e);});
+    return GROUPS.filter(([k])=>by[k]&&by[k].length).map(([k,title])=>`<details open class="gspoiler"><summary>${title} <span style="color:var(--faint);font-weight:400">${by[k].length}</span></summary>${by[k].map(itemRow).join("")}</details>`).join("");};
   openM(`<h3>Новый прокат / бронь · снаряжение</h3>
     <div class="fld"><label>Что берёт клиент (отметь всё)</label><div id="f-gear" class="gearlist">${listHTML(start0,plan0)}</div></div>
     <div class="fld"><label>Клиент</label><select id="f-cl">${state.clients.map(c=>`<option value="${c.id}"${preClient===c.id?' selected':''}>${esc(c.full_name)} · ${esc(c.phone||'')}</option>`).join("")}<option value="new">+ новый клиент…</option></select></div>
@@ -1568,6 +1580,7 @@ function mNewGear(presetEq,preClient){
     const p=skiPrice(items,sD,pD,+(val("f-del")||"0")),booked=sD>new Date(Date.now()+120000);
     let L=[`<b>${p.label}</b> · ${p.nights} ${_plur(p.nights,'сутки','суток','суток')} (${p.week} будни, ${p.wknd} вых.)`,
       `Снаряжение: ${rub(p.subtotal)}${p.disc?` − ${Math.round(p.disc*100)}% = <b>${rub(p.afterDisc)}</b>`:''}`];
+    if(p.warn)L.push(`<span style="color:#b45309">⚠ ${p.warn}</span>`);
     if(val("f-del")&&val("f-del")!=="0")L.push(`Доставка: ${p.delFee?rub(p.delFee):'бесплатно (от 3 суток)'}`);
     L.push(`Итого по прайсу: <b>${rub(p.total)}</b> · создаётся как <b>${booked?'БРОНЬ':'ВЫДАЧА сейчас'}</b>`);
     const manual=N(val("f-total"));
@@ -1633,7 +1646,7 @@ async function saveNewGear(btn){
 function gearPriceInfo(r){
   const ids=rItems(r).length?rItems(r):(r.equipment_id?[r.equipment_id]:[]);
   const items=ids.map(getEq).filter(Boolean);
-  if(!items.some(e=>["board","ski","boots","helmet","mask","skipass"].indexOf(gearType(e.category))>=0))return null;
+  if(!items.some(e=>["board","ski","sboots","lboots","helmet","mask","skipass"].indexOf(gearType(e.category))>=0))return null;
   return {p:skiPrice(items,rStart(r),rPlanEnd(r),0),items,total:N(r.total_price)};
 }
 const gearBtn=r=>{const e=getEq(r.equipment_id);return (rItems(r).length>1||(e&&e.direction==="active"))?`<button class="btn ghost sm" data-pricebreak="${r.id}" title="Как посчитана цена">📊</button>`:"";};
@@ -1654,6 +1667,7 @@ function mPriceBreak(id){
       ${extra}
       <div class="row" style="background:var(--line2)"><div class="main"><b>Сумма в договоре</b></div><div class="r"><b>${rub(total)}</b></div></div>
     </div>
+    ${p.warn?`<div class="note" style="margin-top:10px;color:#b45309">⚠ ${esc(p.warn)}</div>`:''}
     <div class="note ${diff===0?'plain':''}" style="margin-top:10px">${diff===0?'✅ Совпадает с прайсом.':'⚠ Отличается от прайса на '+rub(Math.abs(diff))+' — доставка или ручная правка.'}</div>
     <div class="macts"><button class="btn ghost" data-close>Закрыть</button></div>`);
 }
