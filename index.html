@@ -351,7 +351,9 @@ function periodMetrics(){
   const revenue=done.reduce((s,r)=>s+(r.final_charge||0),0);
   const revenuePrev=RR.filter(r=>r.status==="done"&&inRange(r.actual_return_date,pr.prevFrom,pr.prevTo)).reduce((s,r)=>s+(r.final_charge||0),0);
   const count=done.length,avg=count?revenue/count:0;
-  const newClients=state.clients.filter(c=>inRange(c.created_at,pr.from,pr.to)).length;
+  const newClients=dir==="all"
+    ? state.clients.filter(c=>inRange(c.created_at,pr.from,pr.to)).length
+    : (()=>{const first={};RR.forEach(r=>{if(r.status==="canceled"||!r.client_id||!r.start_date)return;const t=r.start_date;if(first[r.client_id]==null||t<first[r.client_id])first[r.client_id]=t;});return Object.values(first).filter(d=>inRange(d,pr.from,pr.to)).length;})();
   const units=curEquip().filter(e=>e.status!=="retired").length;
   const effTo=new Date(Math.min(pr.to.getTime(),today.getTime()+DAY));
   const capDays=units*Math.max(0,Math.round((effTo-pr.from)/DAY));
@@ -535,7 +537,7 @@ function vDash(){
       ${pstat("Прибыль",rub(m.profit),m.profit>=0?'<span style="color:var(--green);font-weight:600">в плюсе</span>':'<span style="color:var(--red);font-weight:600">в минусе</span>')}
       ${pstat("Прокатов закрыто",m.count)}
       ${pstat("Средний чек",rub(m.avg))}
-      ${pstat("Новые клиенты",m.newClients)}
+      ${pstat(dir==="all"?"Новые клиенты":"Новые в направлении",m.newClients)}
       ${pstat("Загрузка парка",m.util+"%")}
     </div></div>`;
 }
