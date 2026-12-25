@@ -62,7 +62,7 @@ td.r{text-align:right}
 "use strict";
 async function makePdf(btn){
   const node=document.getElementById("wrap");
-  const name="Договор"+(window.__docNo?(" №"+window.__docNo):"")+".pdf";
+  const name=((window.__pdfName||("Договор"+(window.__docNo?(" №"+window.__docNo):"")))+".pdf");
   const opt={margin:[8,8,8,8],filename:name,image:{type:"jpeg",quality:0.95},html2canvas:{scale:2,useCORS:true,backgroundColor:"#fff"},jsPDF:{unit:"mm",format:"a4",orientation:"portrait"},pagebreak:{mode:["css","legacy"]}};
   const old=btn?btn.textContent:"";if(btn){btn.disabled=true;btn.textContent="Готовлю PDF…";}
   try{
@@ -118,6 +118,12 @@ function render(){
   const toolTitle=it=>((it.code?it.code+" ":"")+(it.name||"")+(it.size?" · "+it.size:"")).trim();
   const no=d.contract_no?String(d.contract_no):"____";
   window.__docNo=d.contract_no||"";
+  (function(){
+    const equip=gear?(allTools.length>1?"комплект":toolTitle(allTools[0]||{})):((tool.name||"PS5"));
+    const cli=((c.fio||"").trim().split(/\s+/)[0]||"");
+    const tail=d.contract_no?(" №"+d.contract_no):" (бронь)";
+    window.__pdfName=("Договор аренды "+equip+(cli?" "+cli:"")+tail).replace(/[\\\/:*?"<>|]+/g," ").replace(/\s+/g," ").trim();
+  })();
   document.getElementById("binfo").textContent=d.contract_no?(" № "+d.contract_no):"";
   const start=parseTs(t.startAt)||parseTs(t.start),end=parseTs(t.endAt)||parseTs(t.end);
   const ddate=d.ddate?dateRu(parseTs(d.ddate+"T00:00")):null;
