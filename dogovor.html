@@ -52,12 +52,30 @@ td.r{text-align:right}
   <b>Договор аренды PS5</b><span id="binfo"></span>
   <div class="sp"></div>
   <button class="gh" onclick="history.length>1?history.back():window.close()">Назад</button>
-  <button class="pr" onclick="window.print()">Печать / Сохранить в PDF</button>
+  <button class="pr" onclick="makePdf(this)">📄 PDF / отправить</button>
+  <button class="gh" onclick="window.print()">Печать</button>
 </div>
 <div class="wrap" id="wrap"><div class="page"><p>Загрузка данных договора…</p></div></div>
 
+<script src="https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.3/dist/html2pdf.bundle.min.js"></script>
 <script>
 "use strict";
+async function makePdf(btn){
+  const node=document.getElementById("wrap");
+  const name="Договор"+(window.__docNo?(" №"+window.__docNo):"")+".pdf";
+  const opt={margin:[8,8,8,8],filename:name,image:{type:"jpeg",quality:0.95},html2canvas:{scale:2,useCORS:true,backgroundColor:"#fff"},jsPDF:{unit:"mm",format:"a4",orientation:"portrait"},pagebreak:{mode:["css","legacy"]}};
+  const old=btn?btn.textContent:"";if(btn){btn.disabled=true;btn.textContent="Готовлю PDF…";}
+  try{
+    if(typeof html2pdf==="undefined"){window.print();return;}
+    const blob=await html2pdf().set(opt).from(node).outputPdf("blob");
+    const file=new File([blob],name,{type:"application/pdf"});
+    if(navigator.canShare&&navigator.canShare({files:[file]})){
+      try{await navigator.share({files:[file],title:name});return;}catch(e){if(e&&e.name==="AbortError")return;}
+    }
+    const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),5000);
+  }catch(e){alert("Не удалось сделать PDF: "+((e&&e.message)||e)+"\nИспользуй кнопку «Печать».");}
+  finally{if(btn){btn.disabled=false;btn.textContent=old;}}
+}
 const M0=["января","февраля","марта","апреля","мая","июня","июля","августа","сентября","октября","ноября","декабря"];
 const pad=n=>String(n).padStart(2,"0");
 function parseTs(s){if(!s)return null;if(s instanceof Date)return s;s=String(s).trim().replace(" ","T").replace(/([+-]\d\d)$/,"$1:00");const d=new Date(s);return isNaN(d)?null:d;}
@@ -99,6 +117,7 @@ function render(){
   const gear=d.kind==="gear";
   const toolTitle=it=>((it.code?it.code+" ":"")+(it.name||"")+(it.size?" · "+it.size:"")).trim();
   const no=d.contract_no?String(d.contract_no):"____";
+  window.__docNo=d.contract_no||"";
   document.getElementById("binfo").textContent=d.contract_no?(" № "+d.contract_no):"";
   const start=parseTs(t.startAt)||parseTs(t.start),end=parseTs(t.endAt)||parseTs(t.end);
   const ddate=d.ddate?dateRu(parseTs(d.ddate+"T00:00")):null;

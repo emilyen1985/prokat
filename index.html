@@ -1279,11 +1279,11 @@ function expPeriodKey(dISO,mode){
   return {key:y+"-"+String(m).padStart(2,"0"),label:_cap(MONTHS[m-1])+" "+y};
 }
 function vExp(){
-  const list=curExpenses().slice().sort((a,b)=>new Date(b.spent_on)-new Date(a.spent_on));
+  const list=(dir==="all"?state.expenses:state.expenses.filter(x=>!x.equipment_id||dOK(getEq(x.equipment_id)))).slice().sort((a,b)=>new Date(b.spent_on)-new Date(a.spent_on));
   const total=list.reduce((s,x)=>s+x.amount,0);
   const rowHTML=(x,hidePill)=>{const e=x.equipment_id?getEq(x.equipment_id):null;const c=EXPCOL[x.category]||EXPCOL.other;
     const title=x.note||EXPCAT[x.category]||x.category;
-    const meta=[fmtDate(x.spent_on),e?esc(e.name):null].filter(Boolean).join(" · ");
+    const meta=[fmtDate(x.spent_on),e?esc(e.name):(dir!=="all"?"общий (все направления)":null)].filter(Boolean).join(" · ");
     const pill=hidePill?"":`<span class="exp-pill" style="background:${c[1]};color:${c[0]}">${esc(EXPCAT[x.category]||x.category)}</span>`;
     return `<div class="exp-row" data-editexp="${x.id}"><div class="el"><div class="en">${esc(title)}</div><div class="em">${pill}${meta?`<span>${meta}</span>`:""}</div></div><div class="ea">${rub(x.amount)}</div></div>`;};
   const tabs=[["all","Все"],["month","Месяц"],["quarter","Квартал"],["year","Год"],["eq","Оборудование"]];
