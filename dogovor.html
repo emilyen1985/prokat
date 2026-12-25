@@ -63,7 +63,7 @@ td.r{text-align:right}
 async function makePdf(btn){
   const node=document.getElementById("wrap");
   const name=((window.__pdfName||("Договор"+(window.__docNo?(" №"+window.__docNo):"")))+".pdf");
-  const opt={margin:[8,8,8,8],filename:name,image:{type:"jpeg",quality:0.95},html2canvas:{scale:2,useCORS:true,backgroundColor:"#fff"},jsPDF:{unit:"mm",format:"a4",orientation:"portrait"},pagebreak:{mode:["css","legacy"]}};
+  const opt={margin:[8,8,8,8],filename:name,image:{type:"jpeg",quality:0.95},html2canvas:{scale:2,useCORS:true,backgroundColor:"#fff"},jsPDF:{unit:"mm",format:"a4",orientation:"portrait"},pagebreak:{mode:["css","legacy"],avoid:["tr","table",".sign","p","h1","h2","h3","li"]}};
   const old=btn?btn.textContent:"";if(btn){btn.disabled=true;btn.textContent="Готовлю PDF…";}
   try{
     if(typeof html2pdf==="undefined"){window.print();return;}
