@@ -36,6 +36,7 @@ td.r{text-align:right}
 .app-title{font-size:13pt;font-weight:700;text-align:center;margin:0 0 8pt}
 .hwb{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;font-size:10.5pt;line-height:2.05;margin:0 0 2pt}
 .hw{flex:1 1 120px;min-width:120px;border-bottom:1px solid #000;height:1.05em}
+@media (max-width:820px){#printBtn{display:none}}
 @media print{
   html,body{background:#fff}
   .bar{display:none}
@@ -60,7 +61,7 @@ td.r{text-align:right}
   <div class="sp"></div>
   <button class="gh" onclick="history.length>1?history.back():window.close()">Назад</button>
   <button class="pr" onclick="makePdf(this)">📄 PDF / отправить</button>
-  <button class="gh" onclick="window.print()">Печать</button>
+  <button class="gh" id="printBtn" onclick="window.print()">Печать</button>
 </div>
 <div class="wrap" id="wrap"><div class="page"><p>Загрузка данных договора…</p></div></div>
 
