@@ -1825,21 +1825,27 @@ function mExtend(id){
     </div>
     <div class="fld" style="margin-top:12px"><label>Выдача (дата и время)</label><input type="datetime-local" id="ext-start" value="${toLocalInput(rStart(r))}"></div>
     <div class="fld" style="margin-top:12px"><label>Срок возврата (дата и время)</label><input type="datetime-local" id="ext-at" value="${toLocalInput(rPlanEnd(r))}"></div>
+    <div class="fld" style="margin-top:12px"><label>Сумма аренды, ₽ <span style="color:var(--faint);font-weight:400">(пересчитывается по датам; можно поправить)</span></label><input type="number" id="ext-total" value="${r.total_price!=null?r.total_price:''}"></div>
     <div class="note plain" id="ext-prev" style="margin-bottom:12px"></div>
     <div class="macts"><button class="btn ghost" data-close>Отмена</button><button class="btn amber" data-saveext="${id}">Сохранить</button></div>`);
-  el("ext-at").addEventListener("input",extPrev);if(el("ext-start"))el("ext-start").addEventListener("input",extPrev);extPrev();
+  el("ext-at").addEventListener("input",extPrev);if(el("ext-start"))el("ext-start").addEventListener("input",extPrev);
+  if(el("ext-total"))el("ext-total").addEventListener("input",()=>{el("ext-total").dataset.auto="0";extPrev();});
+  extPrev();
 }
 function extPrev(){
   const r=state.rentals.find(x=>x.id===extId);if(!r)return;
-  const nv=val("ext-at"),box=el("ext-prev");if(!box)return;
-  if(!nv){box.textContent="Укажи новый срок.";box.className="note red";return;}
-  const nd=new Date(nv),cur=rPlanEnd(r);
-  if(nd<=rStart(r)){box.textContent="Срок должен быть позже выдачи.";box.className="note red";return;}
-  const diffDays=daysByHours(cur,nd),later=nd>cur;
+  const box=el("ext-prev"),tot=el("ext-total");if(!box)return;
+  const sv=val("ext-start"),nv=val("ext-at");
+  if(!nv){box.textContent="Укажи срок возврата.";box.className="note red";return;}
+  const ns=sv?new Date(sv):rStart(r),nd=new Date(nv);
+  if(isNaN(ns.getTime())||isNaN(nd.getTime())){box.textContent="Проверь даты.";box.className="note red";return;}
+  if(nd<=ns){box.textContent="Возврат должен быть позже выдачи.";box.className="note red";return;}
+  const days=daysByHours(ns,nd);
+  const suggested=priceDays(rFirst(r),rNext(r),days);
+  if(tot&&tot.dataset.auto!=="0")tot.value=suggested;
+  const cur=tot?N(tot.value):suggested;
   box.className="note plain";
-  if(Math.abs(nd-cur)<60000){box.textContent="Срок не изменится.";return;}
-  if(later)box.innerHTML=`Было ${fmtDTHuman(cur)} → станет <b>${fmtDTHuman(nd)}</b> (+${diffDays} ${_plur(diffDays,"сутки","суток","суток")}). Доп. начисление ориентировочно +${rub(diffDays*rNext(r))}.`;
-  else box.innerHTML=`Было ${fmtDTHuman(cur)} → станет <b>${fmtDTHuman(nd)}</b> (сокращение).`;
+  box.innerHTML=`${days} ${_plur(days,"сутки","суток","суток")} · по прайсу <b>${rub(suggested)}</b>${cur!==suggested?` · твоя сумма ${rub(cur)}`:''}`;
 }
 function extAddDays(n){const cur=val("ext-at");const base=cur?new Date(cur):rPlanEnd(state.rentals.find(x=>x.id===extId));el("ext-at").value=toLocalInput(new Date(base.getTime()+n*DAY));extPrev();}
 async function saveExt(id,btn){
@@ -1852,9 +1858,14 @@ async function saveExt(id,btn){
   if(isNaN(ns.getTime())){notify("Неверная дата выдачи",true);return;}
   if(nd<=ns){notify("Возврат должен быть позже выдачи",true);return;}
   const newCl=val("ext-cl")||r.client_id;
-  if(Math.abs(nd-rPlanEnd(r))<60000&&Math.abs(ns-rStart(r))<60000&&newCl===r.client_id){closeM();return;}
+  const tv=val("ext-total");
+  const newTotal=tv===""?r.total_price:N(tv);
+  const sameTotal=(newTotal==null&&r.total_price==null)||Number(newTotal)===Number(r.total_price);
+  if(Math.abs(nd-rPlanEnd(r))<60000&&Math.abs(ns-rStart(r))<60000&&newCl===r.client_id&&sameTotal){closeM();return;}
   btn.disabled=true;
-  const {error}=await sb.from("rentals").update({start_at:ns.toISOString(),start_date:dayISO(ns),plan_return_at:nd.toISOString(),plan_return_date:dayISO(nd),client_id:newCl}).eq("id",id);
+  const upd={start_at:ns.toISOString(),start_date:dayISO(ns),plan_return_at:nd.toISOString(),plan_return_date:dayISO(nd),client_id:newCl};
+  if(newTotal!=null)upd.total_price=newTotal;
+  const {error}=await sb.from("rentals").update(upd).eq("id",id);
   if(error){if(overlapErr(error)){notify("Пересечение: следующая бронь этой единицы мешает продлению.",true);btn.disabled=false;return;}notify("Не сохранилось: "+error.message,true);btn.disabled=false;return;}
   closeM();await loadAll();render();notify("Сохранено");
 }
