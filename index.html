@@ -51,10 +51,11 @@ input,select{font-family:inherit;font-size:15px}
 .shead h2{font-size:15.5px;font-weight:600}
 .shead .sp{flex:1}
 .sbody{padding:6px 0}
-summary.shead{cursor:pointer;list-style:none;user-select:none}
+summary.shead{cursor:pointer;list-style:none;user-select:none;padding:15px 16px;-webkit-tap-highlight-color:transparent}
 summary.shead::-webkit-details-marker{display:none}
+summary.shead:active{background:#F4F5F6}
 details.section:not([open])>summary.shead{border-bottom:none}
-summary.shead .chv{margin-left:auto;color:var(--faint);font-size:12px;transition:transform .15s}
+summary.shead .chv{margin-left:auto;flex:none;width:30px;height:30px;border-radius:50%;background:var(--amber);color:#fff;font-size:15px;line-height:1;display:flex;align-items:center;justify-content:center;transition:transform .18s}
 details.section[open]>summary.shead .chv{transform:rotate(180deg)}
 .dcount{background:#EEF0F2;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:700;color:var(--muted)}
 .dcount.alert{background:#FEE2E2;color:#DC2626}
