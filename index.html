@@ -51,6 +51,13 @@ input,select{font-family:inherit;font-size:15px}
 .shead h2{font-size:15.5px;font-weight:600}
 .shead .sp{flex:1}
 .sbody{padding:6px 0}
+summary.shead{cursor:pointer;list-style:none;user-select:none}
+summary.shead::-webkit-details-marker{display:none}
+details.section:not([open])>summary.shead{border-bottom:none}
+summary.shead .chv{margin-left:auto;color:var(--faint);font-size:12px;transition:transform .15s}
+details.section[open]>summary.shead .chv{transform:rotate(180deg)}
+.dcount{background:#EEF0F2;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:700;color:var(--muted)}
+.dcount.alert{background:#FEE2E2;color:#DC2626}
 .row{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line2)}
 .row:last-child{border-bottom:none}
 .row.clk{cursor:pointer}
@@ -573,6 +580,8 @@ function reminderText(r){
   const sign=reminderSign();
   return hi+_cap(body)+(sign?`\n\n${sign}`:"");
 }
+function dashOpenState(k,def){try{const v=localStorage.getItem("do_"+k);return v==null?!!def:v==="1";}catch(e){return !!def;}}
+window.dashToggle=function(k,v){try{localStorage.setItem("do_"+k,v?"1":"0");}catch(e){}};
 function remindersSection(){
   const items=curRentals().filter(r=>reminderBucket(r)).map(r=>({r,b:reminderBucket(r)}));
   const ord={overdue:0,today:1,tomorrow:2,soon:3};
@@ -592,9 +601,10 @@ function remindersSection(){
       <div class="acts"><button class="btn amber sm" data-remind-copy="${r.id}">Копировать</button>${send}</div></div>`;
   }).join("");
   const body=rows||`<div class="empty">Сегодня напоминать некому — все сроки в порядке.</div>`;
-  return `<div class="section"><div class="shead"><h2>Напомнить сегодня</h2><div class="sp"></div><button class="btn ghost sm" data-remind-sign="1">Подпись</button></div>
-    <div style="padding:12px 16px 0"><div class="note plain">Max не открывает чат по ссылке — жми «Копировать», открой Max и вставь текст. SMS и звонок работают сразу.</div></div>
-    <div class="sbody">${body}</div></div>`;
+  const n=items.length, urgent=items.some(x=>x.b==="overdue"||x.b==="today");
+  return `<details class="section"${(urgent||dashOpenState("remind",false))?" open":""} ontoggle="dashToggle('remind',this.open)"><summary class="shead"><h2>Напомнить сегодня</h2>${n?`<span class="dcount${urgent?' alert':''}">${n}</span>`:''}<span class="chv">▾</span></summary>
+    <div style="padding:12px 16px 0;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><div class="note plain" style="flex:1;min-width:200px;margin:0">Max не открывает чат по ссылке — жми «Копировать», открой Max и вставь текст. SMS и звонок работают сразу.</div><button class="btn ghost sm" data-remind-sign="1">Подпись</button></div>
+    <div class="sbody">${body}</div></details>`;
 }
 
 function bookingRow(r){
@@ -606,8 +616,8 @@ function bookingRow(r){
 function bookingsSection(){
   const items=curRentals().filter(r=>r.status==="booked").sort((a,b)=>rStart(a)-rStart(b));
   if(!items.length)return "";
-  return `<div class="section"><div class="shead"><h2>Брони <span style="color:var(--faint);font-weight:400">${items.length}</span></h2></div>
-    <div class="sbody">${items.map(bookingRow).join("")}</div></div>`;
+  return `<details class="section"${dashOpenState("book",false)?" open":""} ontoggle="dashToggle('book',this.open)"><summary class="shead"><h2>Брони</h2><span class="dcount">${items.length}</span><span class="chv">▾</span></summary>
+    <div class="sbody">${items.map(bookingRow).join("")}</div></details>`;
 }
 
 /* ==== рендер ==== */
@@ -646,7 +656,8 @@ function vDash(){
   <div class="section"><div class="shead"><h2>Сегодня и текущие</h2><div class="sp"></div><button class="btn amber sm" data-new="1">+ Прокат / бронь</button></div>
     <div class="sbody">${rows}</div></div>
   ${bookingsSection()}
-  <div class="section"><div class="shead"><h2>Итоги · ${esc(m.label)}</h2><div class="sp"></div>${seg}</div>
+  <details class="section"${dashOpenState("itogi",false)?" open":""} ontoggle="dashToggle('itogi',this.open)"><summary class="shead"><h2>Итоги · ${esc(m.label)}</h2><span class="chv">▾</span></summary>
+    <div style="display:flex;justify-content:flex-end;padding:10px 16px 0">${seg}</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:12px 16px">
       ${pstat("Выручка",rub(m.revenue),deltaTxt,"revenue")}
       ${pstat("Расходы",rub(m.expenses),m.eqBuy>0?`из них оборудование ${rub(m.eqBuy)}, операц. ${rub(m.opEx)}`:'',"expenses")}
@@ -656,7 +667,7 @@ function vDash(){
       ${pstat(dir==="all"?"Новые клиенты":"Новые в направлении",m.newClients,'',"newclients")}
       ${pstat("Загрузка парка",m.util+"%",'',"util")}
     </div>
-    <div style="padding:0 16px 14px"><div class="s" style="color:var(--faint)">«Расходы» = закупка оборудования за период + операционные траты. «Прибыль» = выручка − расходы (накопительно, пока техника окупается — на старте нормально в минусе). Возврат вложений по каждой единице — во вкладке «Окупаемость».</div></div></div>`;
+    <div style="padding:0 16px 14px"><div class="s" style="color:var(--faint)">«Расходы» = закупка оборудования за период + операционные траты. «Прибыль» = выручка − расходы (накопительно, пока техника окупается — на старте нормально в минусе). Возврат вложений по каждой единице — во вкладке «Окупаемость».</div></div></details>`;
 }
 function vRent(){
   const mode=rentMode;
