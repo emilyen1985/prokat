@@ -278,6 +278,9 @@ const rHasEq=(r,id)=>r.equipment_id===id||rItems(r).indexOf(id)>=0;
 const rCodes=r=>{const ids=rItems(r).length?rItems(r):(r.equipment_id?[r.equipment_id]:[]);return ids.map(id=>{const e=getEq(id);return e?(e.code||e.name):null;}).filter(Boolean);};
 const gearLine=r=>{if(rItems(r).length<=1)return "";const parts=rItems(r).map(id=>{const e=getEq(id);return e?`${gearIcon(e)} ${esc(e.code||e.name)}`:null;}).filter(Boolean);return parts.length?`<div class="s" style="color:var(--faint)">комплект: ${parts.join(" + ")}</div>`:"";};
 const delInfo=r=>r.delivery_fee?` · 🚗 доставка ${rub(r.delivery_fee)}`:'';
+const CUR_YEAR=()=>new Date().getFullYear();
+const cNo=r=>r&&r.contract_number?(r.contract_number+(r.contract_year?"/"+r.contract_year:"")):"";
+const nextContractNo=()=>{const y=CUR_YEAR();return state.rentals.filter(x=>x.contract_year===y).reduce((m,x)=>Math.max(m,x.contract_number||0),0)+1;};
 const toLocalInput=dt=>dt.getFullYear()+"-"+pad2(dt.getMonth()+1)+"-"+pad2(dt.getDate())+"T"+pad2(dt.getHours())+":"+pad2(dt.getMinutes());
 const dayISO=v=>{const dt=new Date(v);return dt.getFullYear()+"-"+pad2(dt.getMonth()+1)+"-"+pad2(dt.getDate());};
 const fmtDT=v=>{if(!v)return "—";const dt=new Date(v);return pad2(dt.getDate())+"."+pad2(dt.getMonth()+1)+" "+pad2(dt.getHours())+":"+pad2(dt.getMinutes());};
@@ -522,7 +525,7 @@ function openContract(id,mode){
   const tools=toolItems.map(it=>({name:it.name,code:it.code||"",size:it.gear_size||"",serial:it.serial_number||"",components:Array.isArray(it.components)?it.components:[],val:(+it.replace_value>0?it.replace_value:(+it.purchase_price>0?it.purchase_price:it.deposit))||""}));
   const payload={
     ddate:iso(today),docmode:mode,kind:isGear?"gear":"ps5",
-    contract_no:r.contract_number||null,
+    contract_no:r.contract_number||null,contract_year:r.contract_year||null,
     c:{fio:c.full_name||"",bdate:c.birth_date||"",bplace:c.birth_place||"",pser:c.passport_series||"",pnum:c.passport_number||"",pcode:c.passport_code||"",
        pwho:c.passport_issued_by||"",pdate:c.passport_issue_date||"",addr:c.address||"",phone:c.phone||""},
     tools:tools.length?tools:[{name:e?e.name:"",kit:kitText(e),serial:e&&e.serial_number||"",components:e&&Array.isArray(e.components)?e.components:[],val:e?e.purchase_price:""}],
@@ -545,7 +548,7 @@ function openBlank(eqId){
   const w=window.open(url,"_blank");if(!w)location.href=url;
 }
 function mDoc(id){
-  const r=state.rentals.find(x=>x.id===id);const no=r&&r.contract_number?" №"+r.contract_number:"";
+  const r=state.rentals.find(x=>x.id===id);const no=r&&r.contract_number?" №"+cNo(r):"";
   openM(`<h3>Договор${no}</h3>
     <div class="macts col">
       <button class="btn amber" data-docmode="full|${id}">Полный договор + акт</button>
@@ -611,7 +614,7 @@ function remindersSection(){
 function bookingRow(r){
   const e=getEq(r.equipment_id),c=getCl(r.client_id);
   const price=r.total_price!=null?r.total_price:priceDays(rFirst(r),rNext(r),plannedDays(r));
-  return `<div class="row"><div class="main"><div class="t">${gearIcon(e)} ${e?esc(e.name):'—'}${r.contract_number?` <span style="color:var(--faint);font-weight:400">№${r.contract_number}</span>`:''}</div><div class="s">${c?esc(c.full_name):'—'} · ${fmtDT(rStart(r))}→${fmtDT(rPlanEnd(r))} · ${rub(price)}${delInfo(r)}</div>${gearLine(r)}</div>
+  return `<div class="row"><div class="main"><div class="t">${gearIcon(e)} ${e?esc(e.name):'—'}${r.contract_number?` <span style="color:var(--faint);font-weight:400">№${cNo(r)}</span>`:''}</div><div class="s">${c?esc(c.full_name):'—'} · ${fmtDT(rStart(r))}→${fmtDT(rPlanEnd(r))} · ${rub(price)}${delInfo(r)}</div>${gearLine(r)}</div>
     <div class="acts"><button class="btn sm" data-activate="${r.id}">Выдать</button><button class="btn ghost sm" data-doc="${r.id}">Договор</button><button class="btn ghost sm" data-extend="${r.id}">Изменить</button>${gearBtn(r)}<button class="btn icon" data-delr="${r.id}" title="Отменить бронь">✕</button></div></div>`;
 }
 function bookingsSection(){
@@ -638,7 +641,7 @@ function vDash(){
   const kpi=(lab,v,dot,alert)=>`<div class="kpi ${alert?'alert':''}"><div class="lab">${dot?`<span class="dot" style="background:${dot}"></span>`:''}${lab}</div><div class="v num">${v}</div></div>`;
   const att=active.slice().sort((a,b)=>rPlanEnd(a)-rPlanEnd(b));
   const rows=att.map(r=>{const e=getEq(r.equipment_id),c=getCl(r.client_id),over=isOverdue(r);
-    return `<div class="row"><div class="main"><div class="t">${e?esc(e.name):'—'}${r.contract_number?` <span style="color:var(--faint);font-weight:400">№${r.contract_number}</span>`:''}</div><div class="s">${c?esc(c.full_name):'—'} · ${fmtDT(rStart(r))}→${fmtDT(rPlanEnd(r))}${over?' · просрочка':''} · долг ${rub(debtOf(r))}</div></div>
+    return `<div class="row"><div class="main"><div class="t">${e?esc(e.name):'—'}${r.contract_number?` <span style="color:var(--faint);font-weight:400">№${cNo(r)}</span>`:''}</div><div class="s">${c?esc(c.full_name):'—'} · ${fmtDT(rStart(r))}→${fmtDT(rPlanEnd(r))}${over?' · просрочка':''} · долг ${rub(debtOf(r))}</div></div>
       <div class="r">${pill(over?"overdue":"rented")}</div>
       <div class="acts"><button class="btn ghost sm" data-doc="${r.id}">Договор</button><button class="btn sm" data-return="${r.id}">Вернуть</button><button class="btn ghost sm" data-extend="${r.id}">Продлить</button><button class="btn ghost sm" data-remindcl="${r.id}">✉ Клиенту</button><button class="btn ghost sm" data-photos="${r.id}">📷${photosOf(r.id).length||''}</button>${scanBtn(r)}</div></div>`;}).join("")
     ||`<div class="empty">Сейчас ничего не в аренде.</div>`;
@@ -880,7 +883,7 @@ function mCalDay(key){
   const [eqId,dISO]=key.split("|");const e=getEq(eqId);
   const rs=rentalsOnDay(eqId,dISO);
   const rows=rs.map(r=>{const c=getCl(r.client_id);const st=r.status==="active"?(isOverdue(r)?"просрочка":"аренда"):r.status==="booked"?"бронь":"была";
-    return `<div class="row"><div class="main"><div class="t">${c?esc(c.full_name):'—'}${r.contract_number?` <span style="color:var(--faint);font-weight:400">№${r.contract_number}</span>`:''}</div><div class="s">${fmtDT(rStart(r))}→${fmtDT(r.status==="done"?rActualEnd(r):rPlanEnd(r))} · ${st}</div></div></div>`;}).join("");
+    return `<div class="row"><div class="main"><div class="t">${c?esc(c.full_name):'—'}${r.contract_number?` <span style="color:var(--faint);font-weight:400">№${cNo(r)}</span>`:''}</div><div class="s">${fmtDT(rStart(r))}→${fmtDT(r.status==="done"?rActualEnd(r):rPlanEnd(r))} · ${st}</div></div></div>`;}).join("");
   const svc=(state.service||[]).filter(v=>v.equipment_id===eqId&&v.start_date<=dISO&&v.end_date>=dISO);
   const svcRows=svc.map(v=>`<div class="row"><div class="main"><div class="t" style="color:#64748b">🔧 Сервис${v.reason?': '+esc(v.reason):''}</div><div class="s">${fmtDate(v.start_date)}–${fmtDate(v.end_date)}${v.cost?' · '+rub(N(v.cost)):''}</div></div></div>`).join("");
   const dd=parseLocalDay(dISO);
@@ -896,7 +899,7 @@ function mStat(key){
   const eqList=curEquip().filter(e=>inRange(e.created_at,pr.from,pr.to)&&N(e.purchase_price)>0);
   const eqBuy=eqList.reduce((s,e)=>s+N(e.purchase_price),0);
   const rentRow=r=>{const c=getCl(r.client_id),e=getEq(r.equipment_id);
-    return `<div class="row"><div class="main"><div class="t">${c?esc(c.full_name):'—'}${r.contract_number?` <span style="color:var(--faint);font-weight:400">№${r.contract_number}</span>`:''}</div><div class="s">${e?esc(e.name):''} · ${fmtDate(r.start_date)}→${fmtDate(r.actual_return_date)}</div></div><div class="r"><b>${rub(r.final_charge||0)}</b></div></div>`;};
+    return `<div class="row"><div class="main"><div class="t">${c?esc(c.full_name):'—'}${r.contract_number?` <span style="color:var(--faint);font-weight:400">№${cNo(r)}</span>`:''}</div><div class="s">${e?esc(e.name):''} · ${fmtDate(r.start_date)}→${fmtDate(r.actual_return_date)}</div></div><div class="r"><b>${rub(r.final_charge||0)}</b></div></div>`;};
   let title="",body="";
   if(key==="revenue"||key==="count"||key==="avg"){
     title=key==="avg"?"Средний чек":(key==="count"?"Закрытые прокаты":"Выручка");
@@ -1447,7 +1450,7 @@ async function uploadScan(rentalId,file){
 async function mScans(id){
   const r=state.rentals.find(x=>x.id===id);
   const c=r?getCl(r.client_id):null,e=r?getEq(r.equipment_id):null;
-  const sub=[r&&r.contract_number?"№"+r.contract_number:"",c?esc(c.full_name):"",e?esc(e.name):""].filter(Boolean).join(" · ");
+  const sub=[r&&r.contract_number?"№"+cNo(r):"",c?esc(c.full_name):"",e?esc(e.name):""].filter(Boolean).join(" · ");
   openM(`<h3>Скан договора</h3><div class="empty">Загрузка…</div>`);
   const list=scansOf(id);let urls={};
   if(list.length){const su=await sb.storage.from("rental-photos").createSignedUrls(list.map(p=>p.storage_path),3600);
@@ -1521,7 +1524,7 @@ function mNew(presetEq,preClient){
   const baseEq=curEquip().filter(e=>e.status!=="retired"&&e.status!=="repair");
   if(!baseEq.length){openM(`<h3>Новый прокат</h3><div class="empty">Нет доступного оборудования.</div><div class="macts"><button class="btn ghost" data-close>Закрыть</button></div>`);return;}
   const start0=roundNow(),plan0=new Date(start0.getTime()+DAY);
-  const nextNo=state.rentals.reduce((m,x)=>Math.max(m,x.contract_number||0),0)+1;
+  const nextNo=nextContractNo();
   const eqOptions=(sD,pD,selId)=>{
     const avail=baseEq.filter(e=>!eqBusyInWindow(e.id,sD,pD));
     if(!avail.length)return `<option value="">— на эти даты всё занято —</option>`;
@@ -1537,7 +1540,7 @@ function mNew(presetEq,preClient){
     <div class="note plain" id="f-calc" style="margin-bottom:12px"></div>
     <div class="two"><div class="fld"><label>Сумма аренды, ₽</label><input type="number" id="f-total" value=""></div><div class="fld"><label>Залог, ₽</label><input type="number" id="f-dep" value=""></div></div>
     <div class="fld"><label>Предоплата, ₽ <span style="color:var(--faint);font-weight:400">(= сумме, клиент платит вперёд)</span></label><input type="number" id="f-pre" value=""></div>
-    <div class="fld"><label>№ договора <span style="color:var(--faint);font-weight:400">(посчитался автоматически, можно изменить)</span></label><input type="number" id="f-no" value="${nextNo}" placeholder="например 4"></div>
+    <div class="fld"><label>№ договора <span style="color:var(--faint);font-weight:400">(в ${CUR_YEAR()}; посчитался сам, можно изменить)</span></label><input type="number" id="f-no" value="${nextNo}" placeholder="например 4"></div>
     <div id="f-extra"></div>
     <div class="macts"><button class="btn ghost" data-close>Отмена</button><button class="btn amber" data-savenew>Оформить</button></div>`);
   const seq=el("f-eq");
@@ -1610,7 +1613,7 @@ async function saveNew(btn){
     const noRaw=val("f-no");let contractNo=null;
     if(noRaw!==""){contractNo=parseInt(noRaw,10);
       if(!Number.isFinite(contractNo)||contractNo<1){notify("№ договора должен быть целым положительным",true);btn.disabled=false;return;}
-      if(state.rentals.some(x=>x.contract_number===contractNo)){notify("№"+contractNo+" уже занят",true);btn.disabled=false;return;}}
+      if(state.rentals.some(x=>x.contract_number===contractNo&&x.contract_year===CUR_YEAR())){notify("№"+contractNo+" в этом году уже занят",true);btn.disabled=false;return;}}
     const row={equipment_id:el("f-eq").value,client_id:clId,
       start_at:sD.toISOString(),plan_return_at:pD.toISOString(),
       start_date:dayISO(sD),plan_return_date:dayISO(pD),
@@ -1626,7 +1629,7 @@ async function saveNew(btn){
 /* новый прокат — снаряжение (комплект из кодов) */
 function mNewGear(presetEq,preClient){
   const start0=roundNow(),plan0=new Date(start0.getTime()+DAY);
-  const nextNo=state.rentals.reduce((m,x)=>Math.max(m,x.contract_number||0),0)+1;
+  const nextNo=nextContractNo();
   const GROUPS=[["board","🏂 Сноуборды"],["ski","🎿 Лыжи"],["sboots","🥾 Ботинки сноуб."],["lboots","🥾 Ботинки лыжн."],["helmet","⛑️ Шлемы"],["mask","🥽 Маски"],["skipass","🎟️ Прочее"]];
   let gFilter="all";
   const picked=new Set(presetEq?[presetEq]:[]);
@@ -1741,7 +1744,7 @@ async function saveNewGear(btn){
     const noRaw=val("f-no");let contractNo=null;
     if(noRaw!==""){contractNo=parseInt(noRaw,10);
       if(!Number.isFinite(contractNo)||contractNo<1){notify("№ договора должен быть целым положительным",true);btn.disabled=false;return;}
-      if(state.rentals.some(x=>x.contract_number===contractNo)){notify("№"+contractNo+" уже занят",true);btn.disabled=false;return;}}
+      if(state.rentals.some(x=>x.contract_number===contractNo&&x.contract_year===CUR_YEAR())){notify("№"+contractNo+" в этом году уже занят",true);btn.disabled=false;return;}}
     const delFee=skiPrice(items,sD,pD,+(val("f-del")||"0")).delFee;
     const gas=val("f-gas")===""?0:N(val("f-gas"));
     const row={equipment_id:lead.id,items:ids.length>1?ids:null,client_id:clId,
@@ -1893,17 +1896,17 @@ async function saveNo(id,btn){
   const r=state.rentals.find(x=>x.id===id);if(!r)return;
   const raw=val("no-val");const newNo=raw===""?null:parseInt(raw,10);
   if(raw!==""&&(!Number.isFinite(newNo)||newNo<1)){notify("Номер должен быть целым положительным",true);return;}
-  if(newNo!=null){const dup=state.rentals.find(x=>x.id!==id&&x.contract_number===newNo);
+  if(newNo!=null){const yr=r.contract_year||CUR_YEAR();const dup=state.rentals.find(x=>x.id!==id&&x.contract_number===newNo&&(x.contract_year||CUR_YEAR())===yr);
     if(dup){notify("№"+newNo+" уже занят другим прокатом",true);return;}}
   btn.disabled=true;
-  const {error}=await sb.from("rentals").update({contract_number:newNo}).eq("id",id);
+  const {error}=await sb.from("rentals").update({contract_number:newNo,contract_year:newNo!=null?(r.contract_year||CUR_YEAR()):null}).eq("id",id);
   if(error){if(/unique|duplicate|23505/i.test(error.message||"")){notify("Этот номер уже занят",true);btn.disabled=false;return;}notify("Не сохранилось: "+error.message,true);btn.disabled=false;return;}
   closeM();await loadAll();render();notify(newNo!=null?("Номер изменён на №"+newNo):"Номер убран");
 }
 function mFixDone(id){
   const r=state.rentals.find(x=>x.id===id);if(!r||r.status!=="done")return;
   const e=getEq(r.equipment_id),c=getCl(r.client_id);
-  openM(`<h3>Исправить прокат${r.contract_number?' №'+r.contract_number:''}</h3>
+  openM(`<h3>Исправить прокат${r.contract_number?' №'+cNo(r):''}</h3>
     <div class="note plain">${e?esc(e.name):'—'} · ${c?esc(c.full_name):'—'}<br>Выдан: <b>${fmtDTHuman(rStart(r))}</b> · план возврата: <b>${fmtDTHuman(rPlanEnd(r))}</b></div>
     <div class="two"><div class="fld"><label>Фактический возврат</label><input type="datetime-local" id="fx-at" value="${toLocalInput(rActualEnd(r))}"></div><div class="fld"><label>Сумма аренды, ₽</label><input type="number" id="fx-charge" value="${r.final_charge!=null?r.final_charge:''}"></div></div>
     <div class="fld"><label>Всего оплачено клиентом, ₽</label><input type="number" id="fx-paid" value="${N(r.prepaid)+N(r.paid_at_return)}"></div>
@@ -2110,7 +2113,7 @@ function clScansBlock(id){
   const crs=state.rentals.filter(r=>r.client_id===id).sort((a,b)=>rStart(b)-rStart(a));
   if(!crs.length)return "";
   const rows=crs.map(r=>{const e=getEq(r.equipment_id);
-    return `<div class="row" style="padding:8px 2px"><div class="main"><div class="t" style="font-size:13.5px">${r.contract_number?'№'+r.contract_number+' · ':''}${e?esc(e.name):'—'}</div><div class="s">${fmtDT(rStart(r))}</div></div>${scanBtn(r)}</div>`;}).join("");
+    return `<div class="row" style="padding:8px 2px"><div class="main"><div class="t" style="font-size:13.5px">${r.contract_number?'№'+cNo(r)+' · ':''}${e?esc(e.name):'—'}</div><div class="s">${fmtDT(rStart(r))}</div></div>${scanBtn(r)}</div>`;}).join("");
   return `<div style="font-size:13px;font-weight:600;color:var(--muted);margin-bottom:2px">Договоры клиента · сканы</div>
     <div style="border:1px solid var(--line);border-radius:12px;margin-bottom:12px;max-height:230px;overflow:auto">${rows}</div>`;
 }
@@ -2376,7 +2379,7 @@ function exportRentalsCSV(){
   const rows=state.rentals.slice().sort((a,b)=>(a.contract_number||0)-(b.contract_number||0)).map(r=>{
     const e=getEq(r.equipment_id),c=getCl(r.client_id);
     const paid=N(r.prepaid)+N(r.paid_at_return);
-    return [r.contract_number||"",e?e.name:"",c?c.full_name:"",c?c.phone||"":"",stNames[r.status]||r.status,
+    return [cNo(r)||"",e?e.name:"",c?c.full_name:"",c?c.phone||"":"",stNames[r.status]||r.status,
       fmtDTHuman(rStart(r)),fmtDTHuman(rPlanEnd(r)),r.status==="done"?fmtDTHuman(rActualEnd(r)):"",
       rentalDays(r),r.status==="done"?N(r.final_charge):accrued(r),paid,debtOf(r),N(r.deposit)].map(csvCell).join(";");
   });

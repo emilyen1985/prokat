@@ -124,12 +124,13 @@ function render(){
   const c=d.c||{},t=d.terms||{},allTools=(d.tools&&d.tools.length?d.tools:[{}]),tool=allTools[0]||{};
   const gear=d.kind==="gear";
   const toolTitle=it=>((it.code?it.code+" ":"")+(it.name||"")+(it.size?" · "+it.size:"")).trim();
-  const no=d.contract_no?String(d.contract_no):"____";
-  window.__docNo=d.contract_no||"";
+  const cy=d.contract_year?("/"+d.contract_year):"";
+  const no=d.contract_no?(String(d.contract_no)+cy):"____";
+  window.__docNo=d.contract_no?(d.contract_no+cy):"";
   (function(){
     const equip=gear?(allTools.length>1?"комплект":toolTitle(allTools[0]||{})):((tool.name||"PS5"));
     const cli=((c.fio||"").trim().split(/\s+/)[0]||"");
-    const tail=d.contract_no?(" №"+d.contract_no):" (бронь)";
+    const tail=d.contract_no?(" №"+d.contract_no+cy):" (бронь)";
     window.__pdfName=("Договор аренды "+equip+(cli?" "+cli:"")+tail).replace(/[\\\/:*?"<>|]+/g," ").replace(/\s+/g," ").trim();
   })();
   document.getElementById("binfo").textContent=d.contract_no?(" № "+d.contract_no):"";
